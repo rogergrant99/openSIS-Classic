@@ -55,6 +55,17 @@ if (!defined('WAREHOUSE_PHP')) {
     // Start Session.
     session_start();
 
+    // SSO: if the browser is now signed in to authentik as someone else, drop the
+    // old openSIS session; index.php then signs the new user in.
+    if (SsoEnabled() && ($_SESSION['STAFF_ID'] || $_SESSION['STUDENT_ID'])) {
+        $sso_now = SsoIdentity();
+        if (!$sso_now || strcasecmp(trim($sso_now['username']), trim((string) $_SESSION['USERNAME'])) !== 0) {
+            session_destroy();
+            header('Location: index.php');
+            exit;
+        }
+    }
+
     if (!$_SESSION['STAFF_ID'] && !$_SESSION['STUDENT_ID'] && strpos($_SERVER['PHP_SELF'], 'index.php') === false) {
         header('Location: index.php');
         exit;

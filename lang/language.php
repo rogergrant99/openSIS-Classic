@@ -14,6 +14,9 @@ if(isset($_REQUEST['language']) && in_array($_REQUEST['language'], array_keys($s
 }
     }
 
+if (!isset($langCode) || !isset($supportedLanguages[$langCode])) {
+    $langCode = 'fr'; // same default as LoginInc.php (e.g. after an SSO login)
+}
 include "lang/lang_".$langCode.".php";
 
     $_SESSION['language'] = $langCode;

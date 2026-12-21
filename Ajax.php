@@ -260,11 +260,7 @@ if (clean_param($_REQUEST['modname'], PARAM_NOTAGS)) {
         if (User('USERNAME')) {
 
 
-            if ($_SERVER['HTTP_X_FORWARDED_FOR']) {
-                $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-            } else {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            }
+            $ip = ClientIp(); // real client IP (REMOTE_ADDR); X-Forwarded-For can be forged
             $ip = sqlSecurityFilter($ip);
 
             echo "" . _youReNotAllowedToUseThisProgram . "! " . _thisAttemptedViolationHasBeenLoggedAndYourIpAddressWasCaptured . ".";

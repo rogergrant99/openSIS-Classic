@@ -34,6 +34,7 @@ require_once "functions/PragRepFnc.php";
 include "AuthCryp.php";
 include 'functions/SqlSecurityFnc.php';
 include_once("functions/PasswordHashFnc.php");
+include_once("functions/CSRFSecurityFnc.php");
 include("lang/language.php");
 include("functions/langFnc.php");
 
@@ -133,19 +134,32 @@ function db_fetch_row($result) {
 //page access validation code start
 if ($_SESSION['PageAccess']!= 'stu_pass' && $_SESSION['PageAccess']!= 'stf_pass' && $_SESSION['PageAccess']!= 'par_pass')
     {
-        $sql='SELECT username FROM login_authentication WHERE USERNAME=\'' . trim($_REQUEST['uname']) . '\'';
-        $login_RET=DBGet(DBQuery($sql));
-        if($login_RET && filter_var(trim($_REQUEST['uname']), FILTER_VALIDATE_EMAIL)){
+        // This page is reachable without signing in (it bypasses the authentik gate),
+        // so: POST + CSRF token only, a valid email-shaped username only, and an
+        // escaped value in every query (the raw form field used to go into the SQL).
+        $uname = trim((string)($_POST['uname'] ?? ''));
+        $login_RET = false;
+        if ($_SERVER['REQUEST_METHOD'] === 'POST'
+            && CSRFSecure::ValidateToken((string)($_POST['TOKEN'] ?? ''))
+            && strlen($uname) <= 100
+            && filter_var($uname, FILTER_VALIDATE_EMAIL)) {
+            $uname_sql = mysqli_real_escape_string($connection, $uname);
+            $login_RET = DBGet(DBQuery("SELECT USERNAME FROM login_authentication WHERE USERNAME='" . $uname_sql . "'"));
+            if ($login_RET && count($login_RET) !== 1) {
+                $login_RET = false; // ambiguous: never reset several accounts at once
+            }
+        }
+        if($login_RET){
             $pass=generatePassword();
             $message = _your_temporary_password_is;
             $message .= $pass;
             $message .= "\n";
             $message .= _if_you_did_not_ask_this_password_reset;
-            //echo $message;
-            DBQuery('UPDATE login_authentication SET password=\'' . GenerateNewHash($pass) . '\' WHERE USERNAME=\'' . trim($_REQUEST['uname']) . '\' ');
-            mail(trim($_REQUEST['uname']), _new_password_request, $message);
-            $msg = _new_password_sent . $_REQUEST['uname'];
-            echo "<script type='text/javascript'>alert('$msg');</script>";
+            DBQuery("UPDATE login_authentication SET PASSWORD='" . GenerateNewHash($pass) . "' WHERE USERNAME='" . $uname_sql . "'");
+            mail($uname, _new_password_request, $message);
+            // The sign-in gate (authentik) picks up the new password within about 2 minutes.
+            $msg = _new_password_sent . $uname;
+            echo "<script type='text/javascript'>alert(" . json_encode($msg, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ");</script>";
         }else{
             $msg = "Invalid";
              echo "<script type='text/javascript'>alert('$msg');</script>";
@@ -154,11 +168,12 @@ if ($_SESSION['PageAccess']!= 'stu_pass' && $_SESSION['PageAccess']!= 'stf_pass'
     }
 
 function generatePassword(){
-        $alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890';
+        // No look-alike characters (0/O, 1/l/I); random_int is cryptographically secure, rand() is not.
+        $alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         $pass = array(); //remember to declare $pass as an array
         $alphaLength = strlen($alphabet) - 1; //put the length -1 in cache
-        for ($i = 0; $i < 8; $i++) {
-            $n = rand(0, $alphaLength);
+        for ($i = 0; $i < 10; $i++) {
+            $n = random_int(0, $alphaLength);
             $pass[] = $alphabet[$n];
         }
         return implode($pass); //turn the array into a string

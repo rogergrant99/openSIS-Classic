@@ -102,6 +102,67 @@ if (optional_param('modfunc', '', PARAM_ALPHAEXT) == 'logout') {
         // header("Location: $_SERVER[PHP_SELF]?modfunc=logout" . (($_REQUEST['reason']) ? '&reason=' . $_REQUEST['reason'] : ''));
     }
     session_destroy();
+    // SSO: a plain Logout also ends the authentik session. Forced logouts that
+    // carry a message (dis=, staff=, reason=, maintain=) stay here to show it.
+    if (SsoEnabled() && !isset($_REQUEST['dis']) && !isset($_REQUEST['staff'])
+        && !isset($_REQUEST['reason']) && !isset($_REQUEST['maintain'])) {
+        // openSIS pages run inside an iframe (index.php), and authentik refuses to be
+        // framed, so the WHOLE window must go to the sign-out, not just the frame.
+        $u = htmlspecialchars(SsoSignOutUrl(), ENT_QUOTES);
+        echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Logout</title></head><body>';
+        echo '<script>window.top.location.href = ' . json_encode(SsoSignOutUrl()) . ';</script>';
+        echo '<noscript><a href="' . $u . '" target="_top">Se déconnecter / Sign out</a></noscript>';
+        echo '</body></html>';
+        exit;
+    }
+}
+
+// SSO: sign the authentik user straight into their openSIS account.
+$sso_login = false;
+$sso_identity = null;
+if (SsoEnabled() && optional_param('modfunc', '', PARAM_ALPHAEXT) != 'logout'
+    && empty($_SESSION['STAFF_ID']) && empty($_SESSION['STUDENT_ID'])) {
+    $sso_identity = SsoIdentity();
+    if ($sso_identity) {
+        // A NEW openSIS session (e.g. the browser was closed) must not ride on the
+        // outpost cookie alone: that cookie lives a week even when the user chose
+        // not to stay signed in. So go back through authentik first, and accept only
+        // a token the outpost obtained after that (or in the 10 seconds after a fresh
+        // sign-in: the normal hop from authentik takes ~1 s, a browser restart longer).
+        // Silent when authentik still has the user's session.
+        $sso_now = time();
+        $sso_iat = SsoTokenIssuedAt();
+        $sso_since = isset($_SESSION['SSO_REAUTH_AT']) ? (int) $_SESSION['SSO_REAUTH_AT'] : 0;
+        $sso_fresh = $sso_since ? ($sso_iat >= $sso_since - 60) : ($sso_iat >= $sso_now - 10);
+        if (!$sso_fresh) {
+            $tries = isset($_SESSION['SSO_REAUTH_TRIES']) ? $_SESSION['SSO_REAUTH_TRIES'] : array();
+            $tries = array_values(array_filter((array) $tries, function ($t) use ($sso_now) { return $t > $sso_now - 120; }));
+            if (count($tries) >= 3) {
+                error_log('openSIS SSO: re-authentication did not produce a fresh token (iat=' . $sso_iat . ')');
+                unset($_SESSION['SSO_REAUTH_TRIES'], $_SESSION['SSO_REAUTH_AT']);
+                SsoNoAccountPage(array('La connexion n\'a pas pu être vérifiée. Déconnectez-vous puis reconnectez-vous.'));
+                exit;
+            }
+            $tries[] = $sso_now;
+            $_SESSION['SSO_REAUTH_TRIES'] = $tries;
+            $_SESSION['SSO_REAUTH_AT'] = $sso_now;
+            session_write_close();
+            SsoReauthenticate();
+        }
+        unset($_SESSION['SSO_REAUTH_AT'], $_SESSION['SSO_REAUTH_TRIES']);
+        $sso_login = true;
+        $_POST['USERNAME'] = $_REQUEST['USERNAME'] = $sso_identity['username'];
+        unset($_POST['PASSWORD'], $_REQUEST['PASSWORD'], $_REQUEST['remember']);
+        // The login form normally picks the language; same default as LoginInc.php.
+        include 'lang/supportedLanguages.php';
+        if (empty($_SESSION['language']) || !isset($supportedLanguages[$_SESSION['language']])) {
+            $sso_lang = 'fr';
+            if (isset($_COOKIE['remember_me_lang']) && isset($supportedLanguages[$_COOKIE['remember_me_lang']]))
+                $sso_lang = $_COOKIE['remember_me_lang'];
+            $_SESSION['language'] = $sso_lang;
+        }
+        include_once 'lang/lang_' . $_SESSION['language'] . '.php';
+    }
 }
 
 if (optional_param('register', '', PARAM_NOTAGS)) {
@@ -123,7 +184,10 @@ function isPortalClosed(): bool {
     return ($now >= $start && $now <= $end);
 }
 
-if (optional_param('USERNAME', '', PARAM_RAW) && optional_param('PASSWORD', '', PARAM_RAW) && CSRFSecure::ValidateToken(optional_param('TOKEN', '', PARAM_RAW))) {
+// Behind authentik (SSO) the openSIS password form is never accepted: authentik
+// alone decides who signs in (with the emailed code), so a username + password
+// posted here cannot open another account.
+if ($sso_login || (!SsoEnabled() && optional_param('USERNAME', '', PARAM_RAW) && optional_param('PASSWORD', '', PARAM_RAW) && CSRFSecure::ValidateToken(optional_param('TOKEN', '', PARAM_RAW)))) {
     db_start();
 
     $username = mysqli_real_escape_string($connection, trim(optional_param('USERNAME', '', PARAM_RAW)));
@@ -159,11 +223,16 @@ if (optional_param('USERNAME', '', PARAM_RAW) && optional_param('PASSWORD', '', 
 
     //verify password and username code
     $login_uniform = [];
-    $validate_username = DBGet(DBQuery('SELECT * FROM login_authentication WHERE UPPER(USERNAME)=UPPER(\'' . $username . '\') '));
+    if ($sso_login) {
+        // authentik already authenticated this user; select the exact account.
+        $validate_username = DBGet(DBQuery('SELECT * FROM login_authentication WHERE USER_ID=' . (int) $sso_identity['user_id'] . ' AND PROFILE_ID=' . (int) $sso_identity['profile_id']));
+    } else {
+        $validate_username = DBGet(DBQuery('SELECT * FROM login_authentication WHERE UPPER(USERNAME)=UPPER(\'' . $username . '\') '));
+    }
     if (count($validate_username) > 0) {
         $login_uniform = $validate_username[1];
         $user_password =  $login_uniform['PASSWORD'];
-        $login_status = VerifyHash($password, $user_password);
+        $login_status = $sso_login ? 1 : VerifyHash($password, $user_password);
         if ($login_status == 1) {
             $login_uniform = $validate_username;
         } else {
@@ -453,13 +522,9 @@ if (optional_param('USERNAME', '', PARAM_RAW) && optional_param('PASSWORD', '', 
         $value_max_id = $val_max_id[1]['VALUE'];
         ################################## For Inserting into Log tables  ######################################
 
-        if (optional_param('USERNAME', '', PARAM_RAW) != '' && optional_param('PASSWORD', '', PARAM_RAW) != '' && $value_min_id == $value_max_id) {
+        if (($sso_login || (optional_param('USERNAME', '', PARAM_RAW) != '' && optional_param('PASSWORD', '', PARAM_RAW) != '')) && $value_min_id == $value_max_id) {
 
-            if ($_SERVER['HTTP_X_FORWARDED_FOR']) {
-                $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-            } else {
-                $ip = $_SERVER['REMOTE_ADDR'];
-            }
+            $ip = ClientIp();
 
 
             $date = date("Y-m-d H:i:s");
@@ -569,11 +634,7 @@ if (optional_param('USERNAME', '', PARAM_RAW) && optional_param('PASSWORD', '', 
         } else {
         // ─────────────────────────────────────────────────────────────────────
 
-        if ($_SERVER['HTTP_X_FORWARDED_FOR']) {
-            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } else {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        }
+        $ip = ClientIp(); // real client IP (REMOTE_ADDR); X-Forwarded-For can be forged
         $date = date("Y-m-d H:i:s");
         $ip = sqlSecurityFilter($ip);
         DBQuery("INSERT INTO login_records (SYEAR,STAFF_ID,FIRST_NAME,LAST_NAME,PROFILE,USER_NAME,LOGIN_TIME,FAILLOG_COUNT,IP_ADDRESS,STATUS,SCHOOL_ID) values('" . $_SESSION['UserSyear'] . "','" . $student_RET[1]['STUDENT_ID'] . "','" . singleQuoteReplace("'", "''", $student_RET[1]['FIRST_NAME']) . "','" . singleQuoteReplace("'", "''", $student_RET[1]['LAST_NAME']) . "','Student','" . $student_RET[1]['USERNAME'] . "','$date','" . $student_RET[1]['FAILED_LOGIN'] . "','$ip','Success','" . $student_RET[1]['SCHOOL_ID'] . "')");
@@ -628,11 +689,7 @@ if (optional_param('USERNAME', '', PARAM_RAW) && optional_param('PASSWORD', '', 
         $openSIS_uname = mysqli_real_escape_string($connection, trim(optional_param('USERNAME', 0, PARAM_RAW)));
         DBQuery("UPDATE login_authentication SET FAILED_LOGIN=FAILED_LOGIN+1 WHERE UPPER(USERNAME)=UPPER('" . $openSIS_uname . "')");
 
-        if ($_SERVER['HTTP_X_FORWARDED_FOR']) {
-            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } else {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        }
+        $ip = ClientIp(); // real client IP (REMOTE_ADDR); X-Forwarded-For can be forged
 
 
         $faillog_time = date("Y-m-d h:i:s");
@@ -748,6 +805,12 @@ if (optional_param('modfunc', '', PARAM_ALPHA) == 'create_account') {
 }
 
 if (!$_SESSION['STAFF_ID'] && !$_SESSION['STUDENT_ID'] && $_REQUEST['modfunc'] != 'create_account') {
+    if (SsoEnabled()) {
+        // Behind authentik there is no openSIS login form: either the account
+        // could not be opened (messages in $error) or none is linked.
+        SsoNoAccountPage(isset($error) ? $error : array());
+        exit;
+    }
     //Login
     require "LoginInc.php";
 } elseif ($_REQUEST['modfunc'] != 'create_account') {
