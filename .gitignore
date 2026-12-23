@@ -14,3 +14,6 @@ userfiles/
 *.sql.gz
 opensis_databackup/
 *Backup*.sql
+
+# Local SSO/authentik documentation (not deployed: the repo is the web root)
+docs/sso/
