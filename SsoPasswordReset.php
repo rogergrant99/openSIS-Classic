@@ -249,7 +249,7 @@ if ($current !== null) {
         . $link . "\n\n"
         . "Si vous n'avez rien demandé, ignorez ce courriel : votre mot de passe actuel reste valide.\n\n"
         . "Le Centre académique de l'Outaouais\n";
-    $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    $headers = "From: Portail CADO <no-reply@cado.ca>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
     mail($u, mb_encode_mimeheader('Nouveau mot de passe du Portail', 'UTF-8'), $body, $headers);
 }
 
