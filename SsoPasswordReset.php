@@ -203,7 +203,7 @@ if (isset($_REQUEST['c'])) {
         . '<p>Compte : <strong>' . $shown . '</strong></p>'
         . '<div class="pw">' . htmlspecialchars($pass, ENT_QUOTES) . '</div>'
         . '<p>Notez-le maintenant : il ne sera plus affiché. Il fonctionnera dans <strong>quelques secondes</strong>. '
-        . 'Vous pourrez ensuite le changer dans openSIS.</p>');
+        . 'Vous pourrez ensuite le changer dans le Portail.</p>');
 }
 
 // ======================= Step 1: link from the authentik sign-in page ==========
@@ -244,13 +244,13 @@ if ($current !== null) {
     $link = 'https://' . $host . '/SsoPasswordReset.php?' . http_build_query(array(
         'u' => $u, 'e' => $e, 'c' => SsoResetConfirmSig($secret, $host, $u, $e, $current)));
     $body = "Bonjour,\n\n"
-        . "Une demande de nouveau mot de passe a été faite pour votre compte openSIS (" . $u . ").\n\n"
+        . "Une demande de nouveau mot de passe a été faite pour votre compte du Portail (" . $u . ").\n\n"
         . "Pour obtenir un nouveau mot de passe, ouvrez ce lien (valide 30 minutes) :\n"
         . $link . "\n\n"
         . "Si vous n'avez rien demandé, ignorez ce courriel : votre mot de passe actuel reste valide.\n\n"
         . "Le Centre académique de l'Outaouais\n";
     $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
-    mail($u, mb_encode_mimeheader('Nouveau mot de passe openSIS', 'UTF-8'), $body, $headers);
+    mail($u, mb_encode_mimeheader('Nouveau mot de passe du Portail', 'UTF-8'), $body, $headers);
 }
 
 SsoResetPage('Mot de passe', $done);
