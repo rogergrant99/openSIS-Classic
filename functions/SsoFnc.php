@@ -117,6 +117,60 @@ function SsoSignOutUrl()
     return '/outpost.goauthentik.io/sign_out';
 }
 
+/**
+ * During an authentik impersonation: the admin's authentik username, else ''.
+ * The outpost sends X-Opensis-Impersonator only when the openSIS token belongs
+ * to another user than the authentik session (scope mapping
+ * "CADO: openSIS impersonation header"). It only shows the notice bar with
+ * its end button; it never grants access to anything.
+ */
+function SsoImpersonator()
+{
+    if (!SsoEnabled() || !SsoIdentity())
+        return '';
+    $v = isset($_SERVER['HTTP_X_OPENSIS_IMPERSONATOR']) ? trim($_SERVER['HTTP_X_OPENSIS_IMPERSONATOR']) : '';
+    if ($v === '' || strlen($v) > 150 || strpos($v, ', ') !== false || preg_match('/[\x00-\x1f\x7f]/', $v))
+        return '';
+    return $v;
+}
+
+/** authentik's address: auth.<domain of this site> (opensis.cado.ca -> https://auth.cado.ca). */
+function SsoAuthBaseUrl()
+{
+    $host = isset($_SERVER['HTTP_HOST']) ? strtolower($_SERVER['HTTP_HOST']) : '';
+    if (!preg_match('/^[a-z0-9-]+\.([a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,})$/', $host, $m))
+        return '';
+    return 'https://auth.' . $m[1];
+}
+
+/** Red bar shown on top of openSIS while an admin impersonates someone through authentik. */
+function SsoImpersonationBar()
+{
+    $by = SsoImpersonator();
+    $auth = SsoAuthBaseUrl();
+    if ($by === '' || $auth === '')
+        return '';
+    $id = SsoIdentity();
+    $end = $auth . '/api/v3/core/users/impersonate_end/';
+    $h = '<style>'
+        . '#sso-imp-bar{box-sizing:border-box;height:44px;display:flex;align-items:center;gap:14px;padding:0 16px;'
+        . 'background:#c62828;color:#fff;font:14px/1.3 Arial,Helvetica,sans-serif}'
+        . '#sso-imp-bar b{font-weight:bold}#sso-imp-bar span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}'
+        . '#sso-imp-bar button{flex:none;background:#fff;color:#c62828;border:0;border-radius:4px;padding:7px 14px;'
+        . 'font:bold 13px Arial,Helvetica,sans-serif;cursor:pointer}#sso-imp-bar button:disabled{opacity:.7;cursor:default}'
+        . '.responsive-iframe.sso-imp{height:calc(100vh - 44px)!important}'
+        . '</style>';
+    $h .= '<div id="sso-imp-bar" role="alert"><span>Emprunt d\'identité : vous êtes dans openSIS en tant que <b>'
+        . htmlspecialchars($id['username'], ENT_QUOTES) . '</b> (par <b>' . htmlspecialchars($by, ENT_QUOTES) . '</b>).</span>'
+        . '<button type="button" onclick="ssoImpEnd(this)">Terminer l\'emprunt d\'identité</button></div>';
+    // End the impersonation in authentik first (same site, so the browser sends the
+    // authentik session), then sign out of openSIS, which also clears the outpost.
+    $h .= '<script>function ssoImpEnd(b){b.disabled=true;b.textContent="Fin en cours…";var done=false;'
+        . 'function go(){if(done)return;done=true;window.top.location.href="index.php?modfunc=logout";}'
+        . 'setTimeout(go,5000);try{fetch(' . json_encode($end) . ',{credentials:"include",mode:"no-cors",cache:"no-store"}).then(go,go);}catch(e){go();}}</script>';
+    return $h;
+}
+
 /** Shown instead of the openSIS login form when SSO is on but no account matches. */
 function SsoNoAccountPage($errors)
 {

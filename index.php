@@ -849,7 +849,10 @@ if (!$_SESSION['STAFF_ID'] && !$_SESSION['STUDENT_ID'] && $_REQUEST['modfunc'] !
 
     echo '</HEAD>';
     echo '<body>';
-    echo '<iframe class="responsive-iframe" name="body" src="Modules.php?modname=' . ($_REQUEST['modname'] = 'miscellaneous/Portal.php') . '&failed_login=' . $failed_login . '" frameborder="0"></iframe>';
+    // SSO: notice bar with an end button while an admin impersonates someone.
+    $sso_imp_bar = SsoEnabled() ? SsoImpersonationBar() : '';
+    echo $sso_imp_bar;
+    echo '<iframe class="responsive-iframe' . ($sso_imp_bar !== '' ? ' sso-imp' : '') . '" name="body" src="Modules.php?modname=' . ($_REQUEST['modname'] = 'miscellaneous/Portal.php') . '&failed_login=' . $failed_login . '" frameborder="0"></iframe>';
     echo '</body>';
     echo '</HTML>';
 }
