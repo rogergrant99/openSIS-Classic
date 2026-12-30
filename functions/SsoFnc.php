@@ -163,11 +163,16 @@ function SsoImpersonationBar()
     $h .= '<div id="sso-imp-bar" role="alert"><span>Emprunt d\'identité : vous êtes dans openSIS en tant que <b>'
         . htmlspecialchars($id['username'], ENT_QUOTES) . '</b> (par <b>' . htmlspecialchars($by, ENT_QUOTES) . '</b>).</span>'
         . '<button type="button" onclick="ssoImpEnd(this)">Terminer l\'emprunt d\'identité</button></div>';
-    // End the impersonation in authentik first (same site, so the browser sends the
-    // authentik session), then sign out of openSIS, which also clears the outpost.
+    // 1. End the openSIS session while the outpost still lets requests through (once the
+    //    impersonation ends, authentik revokes the outpost session at once).
+    // 2. End the impersonation (same site, so the browser sends the authentik session).
+    // 3. Back to the admin's own authentik session, in the admin console.
+    $back = $auth . '/if/admin/';
     $h .= '<script>function ssoImpEnd(b){b.disabled=true;b.textContent="Fin en cours…";var done=false;'
-        . 'function go(){if(done)return;done=true;window.top.location.href="index.php?modfunc=logout";}'
-        . 'setTimeout(go,5000);try{fetch(' . json_encode($end) . ',{credentials:"include",mode:"no-cors",cache:"no-store"}).then(go,go);}catch(e){go();}}</script>';
+        . 'function go(){if(done)return;done=true;window.top.location.href=' . json_encode($back) . ';}'
+        . 'function end(){try{fetch(' . json_encode($end) . ',{credentials:"include",mode:"no-cors",cache:"no-store"}).then(go,go);}catch(e){go();}}'
+        . 'setTimeout(go,8000);'
+        . 'try{fetch("index.php?modfunc=logout",{credentials:"same-origin",cache:"no-store"}).then(end,end);}catch(e){end();}}</script>';
     return $h;
 }
 
