@@ -50,11 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && clean_param($_REQUEST['qa_save'], PA
 
     // ---- Student
     if ($qa['FIRST_NAME'] === '')
-        $qa_errors[] = 'Le prénom de l\'élève est obligatoire.';
+        $qa_errors[] = 'Le prénom de l\'étudiant est obligatoire.';
     if ($qa['LAST_NAME'] === '')
-        $qa_errors[] = 'Le nom de l\'élève est obligatoire.';
+        $qa_errors[] = 'Le nom de l\'étudiant est obligatoire.';
     if (mb_strlen($qa['FIRST_NAME']) > 50 || mb_strlen($qa['MIDDLE_NAME']) > 50 || mb_strlen($qa['LAST_NAME']) > 50)
-        $qa_errors[] = 'Le prénom, le deuxième prénom et le nom de l\'élève ne peuvent dépasser 50 caractères.';
+        $qa_errors[] = 'Le prénom, le deuxième prénom et le nom de l\'étudiant ne peuvent dépasser 50 caractères.';
     $bd = DateTime::createFromFormat('!Y-m-d', $qa['BIRTHDATE']);
     if (!$bd || $bd->format('Y-m-d') !== $qa['BIRTHDATE'])
         $qa_errors[] = 'La date de naissance est obligatoire.';
@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && clean_param($_REQUEST['qa_save'], PA
     if (empty($qa_errors)) {
         $dup = DBGet(DBQuery("SELECT STUDENT_ID FROM students WHERE LOWER(FIRST_NAME)=LOWER('" . SicEsc($qa['FIRST_NAME']) . "') AND LOWER(LAST_NAME)=LOWER('" . SicEsc($qa['LAST_NAME']) . "') AND BIRTHDATE='" . SicEsc($qa['BIRTHDATE']) . "'"));
         if (!empty($dup) && qa_post('ALLOW_DUPLICATE') != 'Y')
-            $qa_errors[] = 'Un élève portant ce nom et cette date de naissance existe déjà (n° ' . (int) $dup[1]['STUDENT_ID'] . '). Cochez « Créer quand même » si ce n\'est pas le même élève.';
+            $qa_errors[] = 'Un étudiant portant ce nom et cette date de naissance existe déjà (n° ' . (int) $dup[1]['STUDENT_ID'] . '). Cochez « Créer quand même » si ce n\'est pas le même étudiant.';
     }
 
     // ---- Contacts
@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && clean_param($_REQUEST['qa_save'], PA
             }
         }
         if ($c['RELATIONSHIP'] === '' || !array_key_exists($c['RELATIONSHIP'], $qa_relations))
-            $qa_errors[] = "$label : le lien avec l'élève est obligatoire.";
+            $qa_errors[] = "$label : le lien avec l'étudiant est obligatoire.";
 
         if ($owner && (int) $owner['PROFILE_ID'] == 4) {
             // Parent already has a Portail account (brother or sister already at school): link it
@@ -144,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && clean_param($_REQUEST['qa_save'], PA
                 $person_id = (int) mysqli_insert_id($connection);
                 DBQuery("INSERT INTO login_authentication (USER_ID,USERNAME,PASSWORD,PROFILE_ID) VALUES ($person_id,'" . SicEsc(strtolower($c['USERNAME'])) . "','" . SicEsc(GenerateNewHash($c['PASSWORD'])) . "',4)");
             } else {
-                $qa_notes[] = $qa_types[$t] . ' : ' . qa_h($c['USERNAME']) . ' avait déjà un compte parent. Il a été relié à l\'élève et son mot de passe n\'a pas changé.';
+                $qa_notes[] = $qa_types[$t] . ' : ' . qa_h($c['USERNAME']) . ' avait déjà un compte parent. Il a été relié à l\'étudiant et son mot de passe n\'a pas changé.';
             }
             DBQuery("INSERT INTO students_join_people (STUDENT_ID,PERSON_ID,EMERGENCY_TYPE,RELATIONSHIP) VALUES ($new_id,$person_id,'" . ($t == 'PRIMARY' ? 'Primary' : 'Secondary') . "','" . SicEsc($c['RELATIONSHIP']) . "')");
         }
@@ -154,11 +154,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && clean_param($_REQUEST['qa_save'], PA
         $_SESSION['total_stu'] = $_SESSION['total_stu'] + 1;
 
         echo '<div class="panel panel-default"><div class="panel-body">';
-        echo '<div class="alert alert-success">Élève créé et inscrit : <b>' . qa_h(implode(' ', array_filter(array($qa['FIRST_NAME'], $qa['MIDDLE_NAME'], $qa['LAST_NAME']), 'strlen'))) . '</b> (n° ' . $new_id . ').<br>Les parents compléteront le dossier (adresse, téléphones, etc.) à leur première connexion au Portail.</div>';
+        echo '<div class="alert alert-success">Étudiant créé et inscrit : <b>' . qa_h(implode(' ', array_filter(array($qa['FIRST_NAME'], $qa['MIDDLE_NAME'], $qa['LAST_NAME']), 'strlen'))) . '</b> (n° ' . $new_id . ').<br>Les parents compléteront le dossier (adresse, téléphones, etc.) à leur première connexion au Portail.</div>';
         foreach ($qa_notes as $n)
             echo '<div class="alert alert-info">' . $n . '</div>';
-        echo '<a href="javascript:void(0)" class="btn btn-primary" onclick="check_content(\'Ajax.php?modname=students/Student.php&include=GeneralInfoInc&category_id=1&student_id=' . $new_id . '\');">Ouvrir le dossier de l\'élève</a> ';
-        echo '<a href="javascript:void(0)" class="btn btn-default" onclick="check_content(\'Ajax.php?modname=students/Student.php&include=GeneralInfoInc&student_id=new\');">Ajouter un autre élève</a>';
+        echo '<a href="javascript:void(0)" class="btn btn-primary" onclick="check_content(\'Ajax.php?modname=students/Student.php&include=GeneralInfoInc&category_id=1&student_id=' . $new_id . '\');">Ouvrir le dossier de l\'étudiant</a> ';
+        echo '<a href="javascript:void(0)" class="btn btn-default" onclick="check_content(\'Ajax.php?modname=students/Student.php&include=GeneralInfoInc&student_id=new\');">Ajouter un autre étudiant</a>';
         echo '</div></div>';
         return;
     }
@@ -208,9 +208,9 @@ function qa_row($label, $field, $required = true)
     return '<div class="col-md-6"><div class="form-group"><label class="control-label col-md-4 text-right">' . $label . ($required ? ' <span class="text-danger">*</span>' : '') . '</label><div class="col-md-8">' . $field . '</div></div></div>';
 }
 
-echo '<div class="panel panel-default"><div class="panel-heading"><h6 class="panel-title">Ajouter un élève</h6></div>';
+echo '<div class="panel panel-default"><div class="panel-heading"><h6 class="panel-title">Ajouter un étudiant</h6></div>';
 echo '<div class="panel-body">';
-echo '<p class="text-muted">Entrez seulement l\'essentiel : l\'élève est inscrit tout de suite. À sa première connexion au Portail, le parent devra compléter le reste du dossier (adresse, téléphones, etc.).</p>';
+echo '<p class="text-muted">Entrez seulement l\'essentiel : l\'étudiant est inscrit tout de suite. À sa première connexion au Portail, le parent devra compléter le reste du dossier (adresse, téléphones, etc.).</p>';
 
 if (!empty($qa_errors)) {
     echo '<div class="alert alert-danger"><b>Impossible d\'enregistrer :</b><ul>';
@@ -222,7 +222,7 @@ if (!empty($qa_errors)) {
 echo '<form id="qa_form" class="form-horizontal" autocomplete="off" action="Ajax.php?modname=students/Student.php&include=GeneralInfoInc&student_id=new" method="post" novalidate onsubmit="return qa_submit(this);">';
 echo '<input type="hidden" name="qa_save" value="Y">';
 
-echo '<h6 class="text-primary">Élève</h6><div class="row">';
+echo '<h6 class="text-primary">Étudiant</h6><div class="row">';
 echo qa_row('Prénom', qa_input('FIRST_NAME', $qa['FIRST_NAME'], 'text', 'required maxlength="50"'));
 echo qa_row(_middleName, qa_input('MIDDLE_NAME', $qa['MIDDLE_NAME'], 'text', 'maxlength="50"'), false);
 echo '</div><div class="row">';
@@ -249,9 +249,9 @@ foreach ($qa_types as $t => $label) {
     $opts = '<option value="">-- Choisir --</option>';
     foreach ($qa_relations as $k => $v)
         $opts .= '<option value="' . qa_h($k) . '"' . ($k === $qa[$t]['RELATIONSHIP'] ? ' selected' : '') . '>' . qa_h($v) . '</option>';
-    echo qa_row('Lien avec l\'élève', '<select class="form-control" name="qa[' . $t . '_RELATIONSHIP]" ' . $r . '>' . $opts . '</select>', $req);
+    echo qa_row('Lien avec l\'étudiant', '<select class="form-control" name="qa[' . $t . '_RELATIONSHIP]" ' . $r . '>' . $opts . '</select>', $req);
     echo '</div><div class="row">';
-    echo qa_row('Nom d\'utilisateur', qa_input($t . '_USERNAME', $qa[$t]['USERNAME'], 'email', $r . ' placeholder="courriel du parent" autocomplete="off" data-qa-user="' . $t . '"') . '<span class="help-block text-success" id="qa_known_' . $t . '" style="display:none"></span><span class="help-block">Le nom d\'utilisateur est le courriel du parent (le code de connexion y est envoyé). Si ce parent a déjà un compte, il sera relié à l\'élève.</span>', $req);
+    echo qa_row('Nom d\'utilisateur', qa_input($t . '_USERNAME', $qa[$t]['USERNAME'], 'email', $r . ' placeholder="courriel du parent" autocomplete="off" data-qa-user="' . $t . '"') . '<span class="help-block text-success" id="qa_known_' . $t . '" style="display:none"></span><span class="help-block">Le nom d\'utilisateur est le courriel du parent (le code de connexion y est envoyé). Si ce parent a déjà un compte, il sera relié à l\'étudiant.</span>', $req);
     echo qa_row('Mot de passe', qa_input($t . '_PASSWORD', '', 'password', ($req ? '' : 'data-qa-sec="1" ') . 'minlength="8" autocomplete="new-password"') . '<span class="help-block">8 caractères minimum. Laisser vide si le parent a déjà un compte.</span>', $req);
     echo '</div>';
 }
@@ -295,7 +295,7 @@ function qa_show_suggestions() {
     if (!found.length) { box.hide().empty(); return; }
     var more = found.length > 8 ? found.length - 8 : 0;
     var h = '<div class="panel panel-flat" style="border:1px solid #ddd"><div class="panel-body" style="padding:10px 15px">'
-        + '<b>Frère ou sœur déjà à l\'école?</b> <span class="text-muted">Cliquez pour reprendre ses parents (leurs comptes du Portail seront reliés au nouvel élève).</span>'
+        + '<b>Frère ou sœur déjà à l\'école?</b> <span class="text-muted">Cliquez pour reprendre ses parents (leurs comptes du Portail seront reliés au nouvel étudiant).</span>'
         + '<table class="table table-condensed" style="margin:8px 0 0"><tbody>';
     found.slice(0, 8).forEach(function (f) {
         var i = qa_families.indexOf(f);
@@ -334,7 +334,7 @@ function qa_check_user(t) {
     var el = $('#qa_known_' + t);
     if (!who) { el.hide().empty(); return; }
     el.html('<i class="fa fa-check"></i> Compte existant : ' + qa_esc(who.first + ' ' + who.last) + ', parent de ' + qa_esc(kids.join(', '))
-        + '. Il sera relié au nouvel élève; son mot de passe ne change pas.').show();
+        + '. Il sera relié au nouvel étudiant; son mot de passe ne change pas.').show();
 }
 $(function () {
     var timer = null;

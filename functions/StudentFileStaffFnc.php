@@ -199,7 +199,7 @@ function SfsUsernameState($username, $person_id, $student_id)
         return array('state' => 'error', 'text' => 'Adresse non valide : la forme est nom@exemple.com.');
     $owner = sfs_username_owner($u, $person_id);
     if ($owner && (int) $owner['PROFILE_ID'] != 4)
-        return array('state' => 'error', 'text' => 'Déjà utilisé par le compte d\'un élève ou d\'un membre du personnel.');
+        return array('state' => 'error', 'text' => 'Déjà utilisé par le compte d\'un étudiant ou d\'un membre du personnel.');
     if ($owner && $person_id)
         return array('state' => 'error', 'text' => 'Déjà utilisé par un autre parent : ' . $name($owner['USER_ID']) . '.');
     $known = $owner ? (int) $owner['USER_ID'] : 0;
@@ -212,7 +212,7 @@ function SfsUsernameState($username, $person_id, $student_id)
     if ($person_id)
         return array('state' => 'warn', 'text' => 'Aucun compte ne l\'utilise, mais cette adresse est aussi dans la fiche de ' . $name($known) . '.');
     if (isset(SfsContacts($student_id)[$known]))
-        return array('state' => 'error', 'text' => $name($known) . ' est déjà un tuteur de cet élève.');
+        return array('state' => 'error', 'text' => $name($known) . ' est déjà un tuteur de cet étudiant.');
     return $owner
         ? array('state' => 'link', 'text' => 'Parent déjà inscrit : ' . $name($known) . '. Ce compte sera relié et son mot de passe ne changera pas.')
         : array('state' => 'known', 'text' => 'Déjà inscrit, sans compte du Portail : ' . $name($known) . '. Cette personne sera reliée ; un mot de passe lui créera un compte.');
@@ -515,7 +515,7 @@ function SfsSave($student_id)
             $ok = false;
         }
         if (!isset($rel_list[$new['REL']])) {
-            $errors[] = 'Nouveau contact : choisissez le lien avec l\'élève.';
+            $errors[] = 'Nouveau contact : choisissez le lien avec l\'étudiant.';
             $ok = false;
         }
         if ($new['USERNAME'] !== '' && !filter_var($new['USERNAME'], FILTER_VALIDATE_EMAIL)) {
@@ -847,7 +847,7 @@ function sfs_contact_fields($base, $c, $ro, $is_new, $home)
     $tel = 'type="tel" maxlength="30" placeholder="819-555-1234"';
     $h = '<div class="row">';
     $h .= sfs_field('Type de contact', sfs_select($base . '[TYPE]', $types, $c['TYPE'] ?? '', $ro), true, 3);
-    $h .= sfs_field('Lien avec l\'élève', sfs_select($base . '[REL]', $rel, $c['RELATIONSHIP'] ?? '', $ro), true, 3);
+    $h .= sfs_field('Lien avec l\'étudiant', sfs_select($base . '[REL]', $rel, $c['RELATIONSHIP'] ?? '', $ro), true, 3);
     $h .= sfs_field('Prénom', sfs_input($base . '[FIRST_NAME]', $c['FIRST_NAME'] ?? '', $ro, 'maxlength="100"'), true, 3);
     $h .= sfs_field('Nom', sfs_input($base . '[LAST_NAME]', $c['LAST_NAME'] ?? '', $ro, 'maxlength="100"'), true, 3);
     $h .= '</div><div class="row">';
@@ -881,7 +881,7 @@ function sfs_contact_fields($base, $c, $ro, $is_new, $home)
 
     // Address
     $h .= '<label class="control-label">Adresse</label>';
-    $h .= sfs_address_choice($base . '[ADDR_MODE]', $base . '[ADDR]', 'Même adresse que l\'élève', $is_new ? array() : ($c['ADDR'] ?? array()), $home, $ro);
+    $h .= sfs_address_choice($base . '[ADDR_MODE]', $base . '[ADDR]', 'Même adresse que l\'étudiant', $is_new ? array() : ($c['ADDR'] ?? array()), $home, $ro);
     return $h;
 }
 
@@ -1047,7 +1047,7 @@ function SfsRender($student_id, $portal_html = '')
     echo sfs_card_open('emergency', 'fa-ambulance', 'Contact d\'urgence', '(autre que les tuteurs)', 'emergency');
     echo '<div class="row">';
     echo sfs_field('Nom', sfs_input('sfs[URG_NOM]', $em['NOM'], $ro, 'maxlength="255" placeholder="Prénom et nom"'), true, 6);
-    echo sfs_field('Lien avec l\'élève', sfs_input('sfs[URG_LIEN]', $em['LIEN'], $ro, 'maxlength="255" list="sfs_liens" placeholder="ex. grand-mère"'), true, 6);
+    echo sfs_field('Lien avec l\'étudiant', sfs_input('sfs[URG_LIEN]', $em['LIEN'], $ro, 'maxlength="255" list="sfs_liens" placeholder="ex. grand-mère"'), true, 6);
     echo '</div><div class="row">';
     echo sfs_field('Cellulaire', sfs_input('sfs[URG_CELL]', $em['CELL'], $ro, $tel), false, 4);
     echo sfs_field('Téléphone fixe', sfs_input('sfs[URG_MAISON]', $em['MAISON'], $ro, $tel), false, 4);

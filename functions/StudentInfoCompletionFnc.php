@@ -412,7 +412,7 @@ function SicStudentGaps($student_id, $full = null, $new = null)
         if (SicBlank($c['FIRST_NAME']) || SicBlank($c['LAST_NAME']))
             $gaps[] = "$label : nom";
         if (SicBlank($c['RELATIONSHIP']) || $c['RELATIONSHIP'] == '---')
-            $gaps[] = "$label : lien avec l'élève";
+            $gaps[] = "$label : lien avec l'étudiant";
         if (!SicBlank($c['CELL_PHONE']) || !SicBlank($c['HOME_PHONE']) || !SicBlank($c['WORK_PHONE']))
             $has_phone = true;
     }

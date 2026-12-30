@@ -147,8 +147,8 @@ function sic_gap_text($gap)
         return $map[$gap];
     if (substr($gap, -6) === ' : nom')
         return 'nom du ' . mb_strtolower(substr($gap, 0, -6));
-    if (strpos($gap, ' : lien avec l\'élève') !== false)
-        return 'lien du ' . mb_strtolower(str_replace(' : lien avec l\'élève', '', $gap));
+    if (strpos($gap, ' : lien avec l\'étudiant') !== false)
+        return 'lien du ' . mb_strtolower(str_replace(' : lien avec l\'étudiant', '', $gap));
     return mb_strtolower($gap);
 }
 
@@ -348,7 +348,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && in_array($_REQUEST['modfunc'] ?? '',
             if (!SicCodePermanentOk($code))
                 $sic_errors[] = "$name : le code permanent doit avoir 4 lettres suivies de 8 chiffres (ex. ABCD12345678).";
             elseif (!empty($taken))
-                $sic_errors[] = "$name : ce code permanent est déjà inscrit pour un autre élève. Vérifiez-le ou communiquez avec l'école.";
+                $sic_errors[] = "$name : ce code permanent est déjà inscrit pour un autre étudiant. Vérifiez-le ou communiquez avec l'école.";
             else
                 $set[] = "ALT_ID='" . SicEsc($code) . "'";
         }
