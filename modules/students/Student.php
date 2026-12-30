@@ -58,6 +58,16 @@ if (isset($_REQUEST['include']) && $_REQUEST['include'] !== '') {
     unset($inc, $inc_ok, $inc_cat);
 }
 
+// "Ajouter un élève" opens the short staff form (2026-12-25): name, birth date, grade and the
+// parent contacts with their Portail login. Parents complete the rest at their first sign-in.
+// It is the only way to add a student: the full openSIS form is no longer offered (2026-12-26).
+if (isset($_REQUEST['student_id']) && $_REQUEST['student_id'] === 'new' && User('PROFILE') == 'admin'
+    && ($_REQUEST['modfunc'] ?? '') === ''
+    && in_array($_REQUEST['include'] ?? '', array('', 'GeneralInfoInc'), true)) {
+    include('includes/QuickAddStudentInc.php');
+    return;
+}
+
 ini_set('memory_limit', '1200000000M');
 ini_set('max_execution_time', '500000');
 unset($flag);
@@ -552,6 +562,10 @@ if ($_REQUEST['action'] != 'delete' && $_REQUEST['action'] != 'delete_goal') {
         }
 
         if (clean_param($_REQUEST['modfunc'], PARAM_NOTAGS) == 'update' && AllowEdit()) {
+            // The student's file sections of the « Informations générales » tab (2026-12-27,
+            // functions/StudentFileStaffFnc.php), saved by the same button
+            if ($_REQUEST['include'] == 'GeneralInfoInc' && $_REQUEST['student_id'] && $_REQUEST['student_id'] != 'new' && isset($_POST['sfs']))
+                SfsSave(UserStudentID());
             if (is_countable($_REQUEST['month_students']) && count($_REQUEST['month_students'])) {
                 foreach ($_REQUEST['month_students'] as $column => $value) {
                     $_REQUEST['students'][$column] = $_REQUEST['day_students'][$column] . '-' . $_REQUEST['month_students'][$column] . '-' . $_REQUEST['year_students'][$column];
@@ -1730,6 +1744,13 @@ if ($_REQUEST['action'] != 'delete' && $_REQUEST['action'] != 'delete_goal') {
                         $categories_RET = DBGet(DBQuery("SELECT ID,TITLE,INCLUDE FROM student_field_categories where ID not in ('12') ORDER BY SORT_ORDER,TITLE"));
 
                     foreach ($categories_RET as $category) {
+                        // « Parents » (10) is edited in the « Informations générales » tab since
+                        // 2026-12-27 (functions/StudentFileStaffFnc.php)
+                        if ((string) $category['ID'] === '10')
+                            continue;
+                        // « Cheminement scolaire / préscolaire » (11, 12) too, since 2026-12-29
+                        if (in_array((string) $category['ID'], array('11', '12'), true))
+                            continue;
                         if ($can_use_RET['students/Student.php&category_id=' . $category['ID']]) {
                             if ($category['ID'] == '1')
                                 $include = 'GeneralInfoInc';

@@ -88,6 +88,9 @@ $module_commit_out  =   "";
 $start_time = time();
 include 'Warehouse.php';
 include('lang/language.php');
+
+// Parents of a student whose file is incomplete must fill it in first (functions/StudentInfoCompletionFnc.php)
+SicParentGate();
 // echo _NAME;
 $old_school = UserSchool();
 $old_syear = UserSyear();

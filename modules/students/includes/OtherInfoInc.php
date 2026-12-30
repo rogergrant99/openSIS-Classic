@@ -41,6 +41,20 @@ if (UserStudentID()) {
     }
 }
 $num_field_gen = true;
+// « Médical CADO »: the questions of the school's paper form first (2026-12-29,
+// functions/StudentInfoCompletionFnc.php), then the tab's other fields (doctor) as before
+if ((string) $_REQUEST['category_id'] === (string) SIC_HEALTH_CAT && UserStudentID()) {
+    $sic_health_ids = SicHealthFieldIds();
+    echo SicHealthHtml(
+        function ($id) { return 'students[CUSTOM_' . (int) $id . ']'; },
+        function ($id) use ($value) { return $value['CUSTOM_' . (int) $id] ?? ''; },
+        !AllowEdit(), false);
+    $kept = array();
+    foreach ($fields_RET as $f)
+        if (!in_array((int) $f['ID'], $sic_health_ids, true))
+            $kept[count($kept) + 1] = $f;
+    $fields_RET = $kept;
+}
 if (count($fields_RET)) {
     echo '<div class="row">';
     $row = 1;

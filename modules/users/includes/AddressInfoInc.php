@@ -58,7 +58,16 @@ echo '</div>'; //.col-md-6
 echo '<div class="col-md-6">';
 echo '<div class="form-group">';
 echo '<label class="control-label col-lg-4 text-right">'._state.' <span class=text-danger>*</span></label>';
-echo '<div class="col-lg-8">'.TextInput($addr['STATE'], 'student_addres[STATE]', '', 'size=25 maxlength=100 id=email').'</div>';
+// A list, not free text (2026-12-26): the code (QC, ON…) is stored, as everywhere else
+$prov_code = SicProvinceCode($addr['STATE']);
+if (AllowEdit()) {
+    $prov_html = '<select class="form-control" name="student_addres[STATE]"><option value="">-- Choisir --</option>';
+    foreach (SicProvinces() as $code => $label)
+        $prov_html .= '<option value="' . $code . '"' . ($code === $prov_code ? ' selected' : '') . '>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</option>';
+    $prov_html .= '</select>';
+} else
+    $prov_html = '<div class="form-control" disabled=disabled>' . htmlspecialchars($prov_code !== '' ? SicProvinces()[$prov_code] : ((string) $addr['STATE'] !== '' ? $addr['STATE'] : '-'), ENT_QUOTES, 'UTF-8') . '</div>';
+echo '<div class="col-lg-8">' . $prov_html . '</div>';
 echo '</div>'; //.form-group
 echo '</div>'; //.col-md-6
 

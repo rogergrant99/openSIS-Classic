@@ -110,6 +110,16 @@ echo '<div id="divErr"></div>';
 // print_r($_REQUEST);
 // echo die();
 
+// Province (2026-12-26): the fields are a fixed list now; whatever arrives ("Québec", "qc ") is
+// stored as the code (QC, ON…). A value that is not a Canadian province is kept as sent (only an
+// address abroad already on file can be offered as such).
+foreach (array('_REQUEST', '_POST') as $sic_src)
+    if (isset($GLOBALS[$sic_src]['values']['student_address']) && is_array($GLOBALS[$sic_src]['values']['student_address']))
+        foreach ($GLOBALS[$sic_src]['values']['student_address'] as $sic_k => $sic_a)
+            if (is_array($sic_a) && isset($sic_a['STATE']) && !is_array($sic_a['STATE']) && SicProvinceCode($sic_a['STATE']) !== '')
+                $GLOBALS[$sic_src]['values']['student_address'][$sic_k]['STATE'] = SicProvinceCode($sic_a['STATE']);
+unset($sic_src, $sic_k, $sic_a);
+
 if (clean_param($_REQUEST['values'], PARAM_NOTAGS) && ($_POST['values'] || $_REQUEST['ajax'])) {
     if ($_REQUEST['r7'] == 'Y') {
         $get_home_add = DBGet(DBQuery('SELECT street_address_1,street_address_2,city,state,zipcode,bus_pickup,bus_dropoff,bus_no FROM student_address WHERE STUDENT_ID=\'' . UserStudentID() . '\' AND SYEAR=\'' . UserSyear() . '\' AND SCHOOL_ID= \'' . UserSchool() . '\' AND TYPE=\'Home Address\' '));
@@ -1245,7 +1255,7 @@ $s_addr[1]['STREET']=stripslashes($s_addr[1]['STREET']);
 
             echo '<div class="row">';
             echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _city . ' <span class=text-danger> *</span></label><div class="col-md-8">' . TextInput($h_addr[1]['CITY'], 'values[student_address][HOME][CITY]', '', '') . '</div></div></div>';
-            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . ' <span class=text-danger> *</span></label><div class="col-md-8">' . TextInput($h_addr[1]['STATE'], 'values[student_address][HOME][STATE]', '', '') . '</div></div></div>';
+            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . ' <span class=text-danger> *</span></label><div class="col-md-8">' . SicProvinceSelect('values[student_address][HOME][STATE]', $h_addr[1]['STATE']) . '</div></div></div>';
             echo '</div>'; //.row
 
             echo '<div class="row">';
@@ -1325,7 +1335,7 @@ $m_addr[1]['STATE']=stripslashes($m_addr[1]['STATE']);
 
             echo '<div class="row">';
             echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _city . '</label><div class="col-md-8">' . TextInput($m_addr[1]['CITY'], 'values[student_address][MAIL][CITY]', '', '') . '</div></div></div>';
-            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . TextInput($m_addr[1]['STATE'], 'values[student_address][MAIL][STATE]', '', '') . '</div></div></div>';
+            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . SicProvinceSelect('values[student_address][MAIL][STATE]', $m_addr[1]['STATE']) . '</div></div></div>';
             echo '</div>';
 
             echo '<div class="row">';
@@ -1496,7 +1506,7 @@ $m_addr[1]['STATE']=stripslashes($m_addr[1]['STATE']);
             echo '</div>'; //.row
 
             echo '<div class="row">';
-            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . TextInput($p_addr[1]['STATE'], 'values[student_address][PRIMARY][STATE]', '', 'id=pri_state') . '</div></div></div>';
+            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . SicProvinceSelect('values[student_address][PRIMARY][STATE]', $p_addr[1]['STATE']) . '</div></div></div>';
             echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _zipPostalCode . '</label><div class="col-md-8">' . TextInput($p_addr[1]['ZIPCODE'], 'values[student_address][PRIMARY][ZIPCODE]', '', 'id=pri_zip') . '</div></div></div>';
             echo '</div>'; //.row
             echo '</div>'; //#prim_hideShow
@@ -1647,7 +1657,7 @@ $m_addr[1]['STATE']=stripslashes($m_addr[1]['STATE']);
             echo '</div>'; //.row
 
             echo '<div class="row">';
-            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . TextInput($s_addr[1]['STATE'], 'values[student_address][SECONDARY][STATE]', '', 'id=sec_state') . '</div></div></div>';
+            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . SicProvinceSelect('values[student_address][SECONDARY][STATE]', $s_addr[1]['STATE']) . '</div></div></div>';
             echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _zipPostalCode . '</label><div class="col-md-8">' . TextInput($s_addr[1]['ZIPCODE'], 'values[student_address][SECONDARY][ZIPCODE]', '', 'id=sec_zip') . '</div></div></div>';
             echo '</div>'; //.row
             echo '</div>';
@@ -1820,7 +1830,7 @@ if ($_REQUEST['person_id'] && $_REQUEST['con_info'] == 'old') {
             echo '</div>'; //.row
 
             echo '<div class="row">';
-            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . TextInput($o_addr[1]['STATE'], 'values[student_address][OTHER][STATE]', '', '') . '</div></div></div>';
+            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . SicProvinceSelect('values[student_address][OTHER][STATE]', $o_addr[1]['STATE']) . '</div></div></div>';
             echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _zipPostalCode . '</label><div class="col-md-8">' . TextInput($o_addr[1]['ZIPCODE'], 'values[student_address][OTHER][ZIPCODE]', '', '') . '</div></div></div>';
             echo '</div>'; //.row
 
@@ -1923,7 +1933,7 @@ if ($_REQUEST['person_id'] && $_REQUEST['con_info'] == 'old') {
 
             echo '<div class="row">';
             echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _city . '</label><div class="col-md-8">' . TextInput($o_addr[1]['CITY'], 'values[student_address][OTHER][CITY]', '', 'id=oth_city') . '</div></div></div>';
-            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . TextInput($o_addr[1]['STATE'], 'values[student_address][OTHER][STATE]', '', 'id=oth_state') . '</div></div></div>';
+            echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-md-4">' . _state . '</label><div class="col-md-8">' . SicProvinceSelect('values[student_address][OTHER][STATE]', $o_addr[1]['STATE']) . '</div></div></div>';
             echo '</div>'; //.row
 
             echo '<div class="row">';

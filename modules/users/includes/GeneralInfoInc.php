@@ -55,7 +55,30 @@ if (clean_param($_REQUEST['staff_id'], PARAM_ALPHA) == 'new') {
     echo '</div>'; //.row
 }
 
+// A parent looking at their own "Mes infos" (2026-12-26): no email field (the Portail username is
+// the email), no "disable user" and no user id; the three phone numbers are editable even though
+// the rest of this tab is read-only (User.php saves only those three for a parent).
+$own_parent_view = User('PROFILE') == 'parent';
+if ($own_parent_view) {
+    $det = DBGet(DBQuery('SELECT HOME_PHONE,WORK_PHONE,CELL_PHONE FROM people WHERE STAFF_ID=' . (int) UserID()));
+    $det = $det[1];
+    $was_edit = $_openSIS['allow_edit'] ?? null;
+    $_openSIS['allow_edit'] = true;
+    echo '<div class="row">';
+    foreach (array('CELL_PHONE' => _cellPhone, 'HOME_PHONE' => _homePhone, 'WORK_PHONE' => _workPhone) as $k => $label) {
+        echo '<div class="col-md-4"><div class="form-group">';
+        // $div=false: a plain input, not openSIS's click-to-edit text (clearer for parents)
+        echo TextInput($det[$k], 'people[' . $k . ']', $label, 'size=25 maxlength=100 placeholder=819-555-1234', false);
+        echo '</div></div>';
+    }
+    echo '</div>';
+    $_openSIS['allow_edit'] = $was_edit;
+}
+
 echo '<div class="row">';
+if ($own_parent_view) {
+    // nothing here: phones above, no email field
+} else {
 if ($_REQUEST['staff_id'] != 'new') {
     echo '<div class="col-md-6">';
 }
@@ -63,8 +86,9 @@ echo '<div class="form-group">';
 echo '<label class="control-label text-right col-lg-4" for="people[EMAIL]">'._emailAddress.' </label>';
 echo '<div class="col-lg-8">' . TextInput($staff['EMAIL'], 'people[EMAIL]', '', 'size=25 maxlength=100 id=email class=form-control onkeyup=check_email(this,' . $id_sent . ',4); onblur=check_email(this,' . $id_sent . ',4)') . '<p class="help-block" id="email_error"></p></div>';
 echo '</div>';
+}
 
-if ($_REQUEST['staff_id'] != 'new') {
+if ($_REQUEST['staff_id'] != 'new' && !$own_parent_view) {
 
     echo '</div>'; //.col-md-6
     $det = DBGet(DBQuery('SELECT HOME_PHONE,WORK_PHONE,CELL_PHONE,EMAIL FROM people WHERE STAFF_ID=' . $staff['STAFF_ID']));
@@ -97,16 +121,17 @@ echo '</div>'; //.row
 if ($_REQUEST['staff_id'] != 'new') {
 
     echo '<div class="row">';
+    if (!$own_parent_view)
     echo '<div class="col-md-6"><div class="form-group"><label class="control-label text-right col-lg-4">'._disableUser.'</label><div class="col-lg-8">' . CheckboxInput($staff['IS_DISABLE'], 'people[IS_DISABLE]', '', 'CHECKED', $new, '<i class="icon-checkbox-checked"></i>', '<i class="icon-checkbox-unchecked"></i>') . '</div></div></div>';
     echo '<div class="col-md-6"><div class="form-group">' . NoInput(ProperDate(substr($staff['LAST_LOGIN'], 0, 10)) . substr($staff['LAST_LOGIN'], 10), _lastLogin) . '</div></div>';
     echo '</div>';
 }
 
 echo '<div class="row">';
-if ($_REQUEST['staff_id'] != 'new') {
+if ($_REQUEST['staff_id'] != 'new' && !$own_parent_view) {
     echo '<div class="col-md-6"><div class="form-group">' . NoInput($staff['STAFF_ID'], _userId) . '</div></div>';
 }
-if (basename($_SERVER['PHP_SELF']) != 'index.php') {
+if (basename($_SERVER['PHP_SELF']) != 'index.php' && !$own_parent_view) { // a parent doesn't see their profile
 
     echo '<div class="col-md-6">';
     echo '<div class="form-group">';
@@ -155,7 +180,7 @@ if ($_REQUEST['profile'] != 'none') {
 
     echo '<div class="col-md-6">';
     echo '<div class="form-group">';
-    echo '<label for="login_authentication[USERNAME]" class="control-label text-right col-lg-4">Username</label>';
+    echo '<label for="login_authentication[USERNAME]" class="control-label text-right col-lg-4">Nom d\'utilisateur portail</label>';
     echo '<div class="col-lg-8">';
     if (User('PROFILE') == 'admin') {
         echo TextInput($staff['USERNAME'], 'login_authentication[USERNAME]', '', 'size=25 maxlength=100 class=form-control onkeyup=\"usercheck_init(this, ' . $staff['STAFF_ID'] . ', ' . $staff['PROFILE_ID'] . ')\"');
@@ -167,6 +192,7 @@ if ($_REQUEST['profile'] != 'none') {
     echo '</div>'; //.form-group
     echo '</div>'; //.col-md-6
 
+    if (!$own_parent_view) { // parents change their password with "Mot de passe oublié" on the sign-in page
     echo '<div class="col-md-6">';
     echo '<div class="form-group">';
     echo '<label class="control-label text-right col-lg-4">'._password.'</label>';
@@ -182,6 +208,7 @@ if ($_REQUEST['profile'] != 'none') {
     echo '</div>'; //.col-lg-8
     echo '</div>'; //.form-group
     echo '</div>'; //.col-md-6
+    }
     echo '</div>'; //.row
 } else {
     echo '<div class="col-md-4">';

@@ -100,6 +100,53 @@ if (User('PROFILE') != 'admin' && User('PROFILE') != 'teacher' && $_REQUEST['sta
     }
 }
 
+// Security (2026-12-26): the update code below saves whatever columns are posted, for whatever
+// staff_id is posted, without checking edit rights. A parent could change another parent's name,
+// username or password, or post any column name. For a parent: always their own record, and only:
+//   - general info tab (category 1): their three phone numbers;
+//   - address tab (category 2), when the profile may edit it: the address fields;
+//   - other tabs: their custom fields, when the profile may edit that tab.
+if (User('PROFILE') == 'parent') {
+    $_REQUEST['staff_id'] = $_GET['staff_id'] = UserID();
+    if (isset($_POST['staff_id']))
+        $_POST['staff_id'] = UserID();
+    $_SESSION['staff_id'] = UserID();
+    if (($_REQUEST['modfunc'] ?? '') == 'remove_stu')
+        $_REQUEST['modfunc'] = '';
+    if (($_REQUEST['modfunc'] ?? '') == 'update') {
+        $cat = (int) ($_REQUEST['category_id'] ?? 0);
+        $can = DBGet(DBQuery("SELECT 1 FROM profile_exceptions WHERE PROFILE_ID='" . (int) User('PROFILE_ID') . "' AND MODNAME='users/User.php&category_id=$cat' AND CAN_EDIT='Y'"));
+        $pick = function ($arr, $keys) {
+            $out = array();
+            foreach ($keys as $k)
+                if (is_array($arr) && isset($arr[$k]) && !is_array($arr[$k]))
+                    $out[$k] = mb_substr(trim(strip_tags($arr[$k])), 0, 100);
+            return $out;
+        };
+        $people = $pick($_REQUEST['people'] ?? null, $cat == 1 ? array('HOME_PHONE', 'WORK_PHONE', 'CELL_PHONE') : array());
+        foreach ($people as $k => $v)
+            if ($v !== '' && preg_match_all('/[0-9]/', $v) < 10) {
+                echo '<div class="alert alert-danger">Numéro de téléphone incomplet (10 chiffres) : ' . htmlspecialchars($v, ENT_QUOTES, 'UTF-8') . '. Il n\'a pas été enregistré.</div>';
+                unset($people[$k]);
+            }
+        $address = ($cat == 2 && $can) ? $pick($_REQUEST['student_addres'] ?? null, array('STREET_ADDRESS_1', 'STREET_ADDRESS_2', 'CITY', 'STATE', 'ZIPCODE')) : array();
+        if (isset($address['STATE']) && !isset(SicProvinces()[$address['STATE']]))
+            unset($address['STATE']); // only a province from the list
+        $custom = array();
+        if ($cat > 2 && $can && is_array($_REQUEST['staff'] ?? null))
+            foreach ($_REQUEST['staff'] as $k => $v)
+                if (preg_match('/^CUSTOM_[0-9]+$/', $k) && !is_array($v))
+                    $custom[$k] = $v;
+        foreach (array('people' => $people, 'student_addres' => $address, 'staff' => $custom) as $k => $v) {
+            unset($_REQUEST[$k], $_POST[$k], $_GET[$k]);
+            if (!empty($v))
+                $_REQUEST[$k] = $_POST[$k] = $v;
+        }
+        foreach (array('login_authentication', 'FRESH_USERNAME', 'FRESH_PASSWORD', 'profile', 'custom_date_id', 'user_checkbox') as $k)
+            unset($_REQUEST[$k], $_POST[$k], $_GET[$k]);
+    }
+}
+
 if ($_REQUEST['modfunc'] == 'remove_stu') {
     $delete = DeletePromptMod('student', "include=GeneralInfoInc&category_id=1&staff_id=$_REQUEST[staff_id]" . ($_REQUEST['profile'] == 'none' ? '&profile=none' : ''));
     if ($delete == 1) {
@@ -493,7 +540,19 @@ if ($_REQUEST['modfunc'] == 'remove_stu') {
 
         $sql = 'SELECT count(s.ID) as schools FROM schools s,staff st INNER JOIN staff_school_relationship ssr USING(staff_id) WHERE s.id=ssr.school_id AND ssr.syear=' . UserSyear() . ' AND st.staff_id=' . User('STAFF_ID');
         $school_admin = DBGet(DBQuery($sql));
-        $submit_btn = SubmitButton(_save, '', 'id="saveUserBtn" class="btn btn-primary pull-right" onclick="return formcheck_user_user_mod(' . $_SESSION['staff_school_chkbox_id'] . ', this);"');
+        // A parent may edit their phone numbers on the general info tab (see GeneralInfoInc.php) even
+        // though the profile has no edit right there: show the Save button for it too. The update
+        // code above keeps only the three phones for a parent on that tab.
+        $was_edit = $_openSIS['allow_edit'] ?? null;
+        if (User('PROFILE') == 'parent' && (int) $_REQUEST['category_id'] == 1)
+            $_openSIS['allow_edit'] = true;
+        // (for a parent, no onclick check: it validates fields that are not on the parent's page, and
+        // its first argument is empty, "(, this)", which is a script error)
+        if (User('PROFILE') == 'parent')
+            $submit_btn = SubmitButton(_save, '', 'id="saveUserBtn" class="btn btn-primary pull-right"');
+        else
+            $submit_btn = SubmitButton(_save, '', 'id="saveUserBtn" class="btn btn-primary pull-right" onclick="return formcheck_user_user_mod(' . $_SESSION['staff_school_chkbox_id'] . ', this);"');
+        $_openSIS['allow_edit'] = $was_edit;
 
         PopTable('footer', $delete_button . ' ' . $submit_btn);
         echo '</FORM>';

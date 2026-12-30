@@ -48,6 +48,14 @@ $language = DBGet(DBQuery('SELECT * FROM language'));
 foreach ($language as $key => $value) {
     $language_option[$value['LANGUAGE_ID']] = $value['LANGUAGE_NAME'];
 }
+// Existing student (2026-12-27): the openSIS identification fields at the top of block 1, then the
+// same blocks as the parents' « Compléter le dossier » page (functions/StudentFileStaffFnc.php).
+// Sex, code permanent, health insurance and previous school are edited there, not here.
+$sfs_one_tab = $_REQUEST['student_id'] != 'new' && UserStudentID();
+if ($sfs_one_tab) {
+    SfsRenderMessages(UserStudentID());
+    SfsOpenDossier(UserStudentID());
+}
 echo '<div class="row">';
 echo '<div class="col-md-10">';
 
@@ -59,24 +67,24 @@ echo '<h5 class="text-primary">' . _demographicInformation . '</h5>';
 //echo '<label class="co-md-3">Name <span class="text-danger">*</span>:</label>';
 if ($_REQUEST['student_id'] == 'new') {
     unset($_SESSION['students_order']);
-    echo '<div class="well m-b-20 clearfix"><h6 class="m-t-0 text-success">' . _studentName . '</h6><div class="row"><div class="col-lg-6"><div class="form-group">' . TextInput($student['FIRST_NAME'], 'students[FIRST_NAME]', '' . _firstName . ' *', 'size=12 class=form-control maxlength=50') . '</div></div><div class="col-lg-6"><div class="form-group">' . TextInput($student['MIDDLE_NAME'], 'students[MIDDLE_NAME]', '' . _middleName . '', 'class=form-control maxlength=50') . '</div></div></div><div class="row"><div class="col-lg-6"><div class="form-group m-b-0">' . TextInput($student['LAST_NAME'], 'students[LAST_NAME]', '' . _lastName . ' *', 'size=12 class=form-control maxlength=50') . '</div></div><div class="col-lg-6"><div class="form-group m-b-0">' . SelectInput($student['NAME_SUFFIX'], 'students[NAME_SUFFIX]', ''._suffix.'', array('Jr.' => 'Jr.', 'Sr.' => 'Sr.', 'II' => 'II', 'III' => 'III', 'IV' => 'IV', 'V' => 'V'), '', '') . '</div></div></div></div>';
+    echo '<div class="well m-b-20 clearfix"><h6 class="m-t-0 text-success">' . _name . '</h6><div class="row"><div class="col-lg-6"><div class="form-group">' . TextInput($student['FIRST_NAME'], 'students[FIRST_NAME]', '' . _firstName . ' *', 'size=12 class=form-control maxlength=50') . '</div></div><div class="col-lg-6"><div class="form-group">' . TextInput($student['MIDDLE_NAME'], 'students[MIDDLE_NAME]', '' . _middleName . '', 'class=form-control maxlength=50') . '</div></div></div><div class="row"><div class="col-lg-6"><div class="form-group m-b-0">' . TextInput($student['LAST_NAME'], 'students[LAST_NAME]', '' . _lastName . ' *', 'size=12 class=form-control maxlength=50') . '</div></div><div class="col-lg-6"><div class="form-group m-b-0">' . SelectInput($student['NAME_SUFFIX'], 'students[NAME_SUFFIX]', ''._suffix.'', array('Jr.' => 'Jr.', 'Sr.' => 'Sr.', 'II' => 'II', 'III' => 'III', 'IV' => 'IV', 'V' => 'V'), '', '') . '</div></div></div></div>';
 } else
-    echo '<DIV id=student_name><div class=form-group onclick=\'addHTML("<div class=\"well m-b-20 clearfix\"><h6 class=\"m-t-0 text-success\">Student Name</h6><div class=\"row\"><div class=\"col-lg-6\"><div class=\"form-group\">' . str_replace('"', '\"', TextInput($student['FIRST_NAME'], 'students[FIRST_NAME]', '' . _firstName . ' *', 'maxlength=50 style="font-size:14px;"', false)) . '</div></div><div class=col-lg-6><div class=form-group>' . str_replace('"', '\"', TextInput($student['LAST_NAME'], 'students[LAST_NAME]', '' . _lastName . ' *', 'maxlength=50 ', false)) . '</div></div></div><div class=row><div class=col-lg-6><div class=\"form-group m-b-0\">' . str_replace('"', '\"', TextInput($student['MIDDLE_NAME'], 'students[MIDDLE_NAME]', '' . _middleName . '', 'size=3 maxlength=50', false)) . '</div></div><div class=col-lg-6><div class=\"form-group m-b-0\">' . str_replace('"', '\"', SelectInput($student['NAME_SUFFIX'], 'students[NAME_SUFFIX]', '' . _suffix . '', array('Jr.' => 'Jr.', 'Sr.' => 'Sr.', 'II' => 'II', 'III' => 'III', 'IV' => 'IV', 'V' => 'V'), '', '', false)) . '</div></div></div></div>","student_name",true);\'><label class="control-label col-lg-2 text-right">' . _studentName . '</label><div class="col-lg-10"><h3 class="m-0 text-success">' . $student['FIRST_NAME'] . ' ' . $student['MIDDLE_NAME'] . ' ' . $student['LAST_NAME'] . ' ' . $student['NAME_SUFFIX'] . '</h3></div></div></DIV>';
+    echo '<DIV id=student_name><div class=form-group onclick=\'addHTML("<div class=\"well m-b-20 clearfix\"><h6 class=\"m-t-0 text-success\">' . _name . '</h6><div class=\"row\"><div class=\"col-lg-6\"><div class=\"form-group\">' . str_replace('"', '\"', TextInput($student['FIRST_NAME'], 'students[FIRST_NAME]', '' . _firstName . ' *', 'maxlength=50 style="font-size:14px;"', false)) . '</div></div><div class=col-lg-6><div class=form-group>' . str_replace('"', '\"', TextInput($student['LAST_NAME'], 'students[LAST_NAME]', '' . _lastName . ' *', 'maxlength=50 ', false)) . '</div></div></div><div class=row><div class=col-lg-6><div class=\"form-group m-b-0\">' . str_replace('"', '\"', TextInput($student['MIDDLE_NAME'], 'students[MIDDLE_NAME]', '' . _middleName . '', 'size=3 maxlength=50', false)) . '</div></div><div class=col-lg-6><div class=\"form-group m-b-0\">' . str_replace('"', '\"', SelectInput($student['NAME_SUFFIX'], 'students[NAME_SUFFIX]', '' . _suffix . '', array('Jr.' => 'Jr.', 'Sr.' => 'Sr.', 'II' => 'II', 'III' => 'III', 'IV' => 'IV', 'V' => 'V'), '', '', false)) . '</div></div></div></div>","student_name",true);\'><label class="control-label col-lg-2 text-right">' . _name . '</label><div class="col-lg-10"><h3 class="m-0 text-success">' . $student['FIRST_NAME'] . ' ' . $student['MIDDLE_NAME'] . ' ' . $student['LAST_NAME'] . ' ' . $student['NAME_SUFFIX'] . '</h3></div></div></DIV>';
 //echo '</div>'; //.form-group
 
-echo '<div class="row">';
-echo '<div class="col-lg-6">';
-echo '<div class="form-group"><label class="control-label col-lg-4 text-right">' . _estimatedGradDate . '</label><div class="col-lg-8">' . DateInputAY($student['ESTIMATED_GRAD_DATE'], 'students[ESTIMATED_GRAD_DATE]', '1', false, 'MM/DD/YYYY') . '</div></div>';
-echo '</div><div class="col-lg-6">';
-echo '<div class="form-group"><label class="control-label col-lg-4 text-right">' . _gender . '</label><div class="col-lg-8">' . SelectInput($student['GENDER'], 'students[GENDER]', '', array('Male' => 'Male', 'Female' => 'Female'), 'N/A', '') . '</div></div>';
-echo '</div>'; //.col-lg-6
-echo '</div>'; //.row
-
+// Not shown (user request, 2026-12-28): estimated graduation date, common name, email. Values on file are kept.
+// Existing student: the student number and grade, built further down, are shown here, just below the
+// name (2026-12-28); the fields in between are held back until then
+if ($sfs_one_tab)
+    ob_start();
 echo '<div class="row">';
 echo '<div class="col-lg-6">';
 echo '<div class="form-group"><label class="control-label col-lg-4 text-right">' . _ethnicity . '</label><div class="col-lg-8">' . SelectInput($student['ETHNICITY_ID'], 'students[ETHNICITY_ID]', '', $ethnic_option, 'N/A', '') . '</div></div>';
 echo '</div><div class="col-lg-6">';
-echo '<div class="form-group">' . TextInput($student['COMMON_NAME'], 'students[COMMON_NAME]', '' . _commonName . '', 'size=10 class=form-control maxlength=10') . '</div>';
+if (!$sfs_one_tab)
+    echo '<div class="form-group"><label class="control-label col-lg-4 text-right">' . _gender . '</label><div class="col-lg-8">' . SelectInput($student['GENDER'], 'students[GENDER]', '', array('Male' => 'Male', 'Female' => 'Female'), 'N/A', '') . '</div></div>';
+else
+    echo '<div class="form-group">' . TextInput($student['PHONE'], 'students[PHONE]', '' . _phone . '', 'size=100 class=cell_medium maxlength=100') . '</div>';
 echo '</div>'; //.col-lg-6
 echo '</div>'; //.row
 
@@ -104,17 +112,11 @@ echo '<input type=hidden id=current_date value=' . date('Y-m-d') . '>';
 echo '</div>'; //.col-lg-6
 echo '</div>'; //.row
 
-echo '<div class="row">';
-echo '<div class="col-lg-6">';
-if ($_REQUEST['student_id'] == 'new')
-    $id_sent = 0;
-else
-    $id_sent = UserStudentID();
-echo '<div class="form-group"><label class="control-label col-md-4 text-right">' . _email . '</label><div class="col-md-8">' . TextInput($student['EMAIL'], 'students[EMAIL]', '', 'size=100 class=cell_medium maxlength=100 onkeyup=check_email(this,' . $id_sent . ',3); onblur=check_email(this,' . $id_sent . ',3)') . '<div class="help-block" id=email_error></div></div></div>';
-echo '</div><div class="col-lg-6">';
-echo '<div class="form-group">' . TextInput($student['PHONE'], 'students[PHONE]', '' . _phone . '', 'size=100 class=cell_medium maxlength=100') . '</div>';
-echo '</div>'; //.col-lg-6
-echo '</div>'; //.row
+if (!$sfs_one_tab) {
+    echo '<div class="row"><div class="col-lg-6">';
+    echo '<div class="form-group">' . TextInput($student['PHONE'], 'students[PHONE]', '' . _phone . '', 'size=100 class=cell_medium maxlength=100') . '</div>';
+    echo '</div></div>';
+}
 #############################################CUSTOM FIELDS###############################
 $fields_RET = DBGet(DBQuery('SELECT ID,TITLE,TYPE,SELECT_OPTIONS,DEFAULT_SELECTION,REQUIRED,HIDE,SORT_ORDER FROM custom_fields WHERE SYSTEM_FIELD=\'N\' AND CATEGORY_ID=\'' . $_REQUEST['category_id'] . '\' ORDER BY SORT_ORDER,TITLE'));
 
@@ -134,7 +136,11 @@ foreach ($fields_RET as $field) {
         echo '</div><div class="row">';
         $row = 1;
     }
-    if ($fields_RET[$q]['HIDE'] == 'Y')
+    // Hidden fields are skipped (the test used a stale index, so they were shown anyway; fixed 2026-12-27)
+    if ($field['HIDE'] == 'Y')
+        continue;
+    // in the student's file section below
+    if ($sfs_one_tab && in_array((int) $field['ID'], array(SIC_RAMQ_FIELD, SIC_RAMQ_EXPIRY_FIELD, SIC_PREV_SCHOOL_FIELD), true))
         continue;
     if ($field['REQUIRED'] == 'Y') {
         $req = ' <span class=text-danger>*</span> ';
@@ -259,7 +265,11 @@ echo '</div>'; //.row
 #############################################CUSTOM FIELDS###############################
 
 
-echo '<h5 class="pt-20 text-primary">' . _schoolInformation . '</h5>';
+if ($sfs_one_tab) {
+    $sfs_ident_html = ob_get_clean();
+    ob_start();
+} else
+    echo '<h5 class="pt-20 text-primary">' . _schoolInformation . '</h5>';
 
 
 echo '<div class="row">';
@@ -271,10 +281,14 @@ if ($_REQUEST['student_id'] == 'new') {
     echo '<span id="ajax_output_stid"></span>';
 } else
     echo NoInput(UserStudentID(), _studentId);
-echo '</div></div><div class="col-md-6"><div class="form-group">';
-echo TextInput($student['ALT_ID'], 'students[ALT_ID]', '' . _alternateId . '', 'size=10 maxlength=45');
 echo '</div></div>'; //.col-md-6
-echo '</div>'; //.row
+// Existing student: the grade goes beside the student number, in the same row (2026-12-28)
+if (!$sfs_one_tab) {
+    echo '<div class="col-md-6"><div class="form-group">';
+    echo TextInput($student['ALT_ID'], 'students[ALT_ID]', '' . _alternateId . '', 'size=10 maxlength=45');
+    echo '</div></div>'; //.col-md-6
+    echo '</div>'; //.row
+}
 
 
 
@@ -304,7 +318,8 @@ else
 if ($student_id == 'new' && !VerifyDate($_REQUEST['day_values']['student_enrollment']['new']['START_DATE'] . '-' . $_REQUEST['month_values']['student_enrollment']['new']['START_DATE'] . '-' . $_REQUEST['year_values']['student_enrollment']['new']['START_DATE']))
     unset($student['GRADE_ID']);
 
-echo '<div class="row">';
+if (!$sfs_one_tab)
+    echo '<div class="row">';
 echo '<div class="col-md-6">';
 echo '<div class="form-group"><label class="control-label col-lg-4 text-right">' . _grade . ' <span class="text-danger">*</span></label><div class="col-lg-8">';
 echo SelectInput($student['GRADE_ID'], 'values[student_enrollment][' . $student_id . '][GRADE_ID]', '', $options, '', '') . '</div></div>';
@@ -315,32 +330,7 @@ if ($_REQUEST['student_id'] != 'new' && $student['SCHOOL_ID'])
     $school_id = $student['SCHOOL_ID'];
 else
     $school_id = UserSchool();
-$sql = 'SELECT * FROM school_gradelevel_sections WHERE SCHOOL_ID=\'' . $school_id . '\' ORDER BY SORT_ORDER';
-$QI = DBQuery($sql);
-$sec_RET = DBGet($QI);
-unset($options);
-if (count($sec_RET)) {
-    foreach ($sec_RET as $value)
-        $options[$value['ID']] = $value['NAME'];
-}
-if ($_REQUEST['student_id'] != 'new' && $student['SCHOOL_ID'] != UserSchool()) {
-    $allow_edit = $_openSIS['allow_edit'];
-    $AllowEdit = $_openSIS['AllowEdit'][$_REQUEST['modname']];
-    $_openSIS['AllowEdit'][$_REQUEST['modname']] = $_openSIS['allow_edit'] = false;
-}
-
-if ($_REQUEST['student_id'] == 'new')
-    $enrollment_id = 'new';
-else
-    $enrollment_id = $student['ENROLLMENT_ID'];
-
-if ($student_id == 'new' && !VerifyDate($_REQUEST['day_values']['student_enrollment']['new']['START_DATE'] . '-' . $_REQUEST['month_values']['student_enrollment']['new']['START_DATE'] . '-' . $_REQUEST['year_values']['student_enrollment']['new']['START_DATE']))
-    unset($student['SECTION_ID']);
-
-echo '<div class="col-md-6">';
-echo '<div class="form-group"><label class="control-label col-lg-4 text-right">' . _section . '</label><div class="col-lg-8">';
-echo SelectInput($student['SECTION_ID'], 'values[student_enrollment][' . $enrollment_id . '][SECTION_ID]', '', $options, '', '') . '</div></div>';
-echo '</div>'; //.col-md-6
+// « Section » is not shown (user request, 2026-12-28): the school has no sections.
 echo '</div>'; //.row
 
 
@@ -348,6 +338,11 @@ echo '</div>'; //.row
 
 
 
+// Existing student: Portail access is kept for the end of block 1
+if ($sfs_one_tab) {
+    echo ob_get_clean() . $sfs_ident_html;
+    ob_start();
+}
 echo '<h5 class="pt-20 text-primary">' . _accessInformation . '</h5>';
 echo '<div class="row">';
 echo '<div class="col-lg-6">';
@@ -399,6 +394,8 @@ if ($_REQUEST['student_id'] != 'new') {
     }
 }
 echo '</div>'; //.row
+if ($sfs_one_tab)
+    $sfs_portal_html = '<div class="form-horizontal">' . ob_get_clean() . '</div>';
 echo '</div>'; //.form-horizontal
 
 
@@ -415,7 +412,7 @@ if ($_REQUEST['student_id'] != 'new' && count($stu_img_info) > 0) {
     if (User('PROFILE') == 'admin' && User('PROFILE') != 'student' && User('PROFILE') != 'parent')
         echo '<br><a href=Modules.php?modname=students/Upload.php?modfunc=edit class="btn btn-white btn-xs m-t-5"><b>' . _changePhoto . '</b></a></div>';
     else
-        echo '';
+        echo '</div>';
 } else {
     if ($_REQUEST['student_id'] != 'new') {
 
@@ -424,6 +421,7 @@ if ($_REQUEST['student_id'] != 'new' && count($stu_img_info) > 0) {
             echo '<label class="fileUpload btn btn-primary btn-xs btn-block m-t-10"><span>' . _selectFile . '</span><input id="uploadBtn" type="file" name="file" class="upload" onchange="selectFile(this)" /></label>';
             echo '<div id="uploadFile"></div>';
         }
+        echo '</div>'; // was left open: the blocks below ended up inside the first one
     } else {
         echo '<div align="center">' . _uploadStudentSPhoto . ':<br/><IMG SRC="assets/noimage.jpg?id=' . rand(6, 100000) . '" width=144 class=pic>';
         if (User('PROFILE') == 'admin' && User('PROFILE') != 'student' && User('PROFILE') != 'parent')
@@ -434,6 +432,8 @@ if ($_REQUEST['student_id'] != 'new' && count($stu_img_info) > 0) {
 
 echo '</div>'; //.col-md-2
 echo '</div>'; //.row
+if ($sfs_one_tab)
+    SfsRender(UserStudentID(), $sfs_portal_html);
 //////////////Modal For Filter Save////////////////////
 echo '<div id="modal_crop_image" class="modal fade">';
 echo '<div class="modal-dialog">';

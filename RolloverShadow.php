@@ -258,6 +258,8 @@ $calendars_RET = DBGet(DBQuery('SELECT CALENDAR_ID,ROLLOVER_ID FROM school_calen
                                                     DBQuery('INSERT INTO medical_info (STUDENT_ID,SYEAR,SCHOOL_ID,PHYSICIAN,PHYSICIAN_PHONE,PREFERRED_HOSPITAL) SELECT STUDENT_ID,\''.$next_syear.'\' as SYEAR,SCHOOL_ID,PHYSICIAN,PHYSICIAN_PHONE,PREFERRED_HOSPITAL FROM medical_info WHERE SYEAR='.UserSyear().' AND SCHOOL_ID='.UserSchool());
                                                     DBQuery('UPDATE student_enrollment SET NEXT_SCHOOL=\'-1\' WHERE GRADE_ID=(SELECT MAX(NEXT_GRADE_ID)FROM school_gradelevels) AND SYEAR=\''.$next_syear.'\' AND LAST_SCHOOL=\''.UserSchool().'\'');
                                                     DBQuery("UPDATE student_enrollment SET DROP_CODE=(SELECT ID FROM student_enrollment_codes WHERE SYEAR='".UserSyear()."' AND TYPE='Roll'),END_DATE='".$next_start_date."' WHERE SYEAR=".  UserSyear()." AND SCHOOL_ID=".  UserSchool().' AND DROP_CODE IS NULL AND END_DATE IS NULL');
+                                                    // CADO: cheminement scolaire back to the default choice for the new year
+                                                    SfsRolloverCheminement(UserSyear(), UserSchool());
 //                                                
                                                     
                         $exists_RET[$table] = DBGet(DBQuery('SELECT count(*) AS COUNT from '.$table.' WHERE SYEAR=\''.$next_syear.'\''.(!$no_school_tables[$table]?' AND SCHOOL_ID=\''.UserSchool().'\'':'')));
