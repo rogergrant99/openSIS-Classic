@@ -598,7 +598,10 @@ if ($sso_login || (!SsoEnabled() && optional_param('USERNAME', '', PARAM_RAW) &&
 
         ############################################For Inserting into Log tables end################################################
         $failed_login = $login_RET[1]['FAILED_LOGIN'];
-        if ($admin_RET)
+        // SSO: an admin impersonating this user must not change their « Dernière connexion ».
+        if ($sso_login && SsoImpersonator() !== '')
+            ;
+        elseif ($admin_RET)
             DBQuery("UPDATE login_authentication SET LAST_LOGIN=CURRENT_TIMESTAMP WHERE USER_ID='" . $admin_RET[1]['STAFF_ID'] . "' AND PROFILE_ID='" . $admin_RET[1]['PROFILE_ID'] . "'");
         else
             DBQuery("UPDATE login_authentication SET LAST_LOGIN=CURRENT_TIMESTAMP,FAILED_LOGIN=0 WHERE USER_ID='" . $login_RET[1]['STAFF_ID'] . "' AND PROFILE_ID='" . $login_RET[1]['PROFILE_ID'] . "'");
@@ -677,7 +680,10 @@ if ($sso_login || (!SsoEnabled() && optional_param('USERNAME', '', PARAM_RAW) &&
         }
 
         $failed_login = $student_RET[1]['FAILED_LOGIN'];
-        if ($admin_RET)
+        // SSO: an admin impersonating this user must not change their « Dernière connexion ».
+        if ($sso_login && SsoImpersonator() !== '')
+            ;
+        elseif ($admin_RET)
             DBQuery("UPDATE login_authentication SET LAST_LOGIN=CURRENT_TIMESTAMP WHERE USER_ID='" . $admin_RET[1]['STAFF_ID'] . "' AND PROFILE_ID='" . $admin_RET[1]['PROFILE_ID'] . "' AND USERNAME='" . $admin_RET[1]['USERNAME'] . "'");
         else
             DBQuery("UPDATE login_authentication SET LAST_LOGIN=CURRENT_TIMESTAMP,FAILED_LOGIN=0 WHERE USER_ID='" . $student_RET[1]['STUDENT_ID'] . "' AND PROFILE_ID='" . $student_RET[1]['PROFILE_ID'] . "' AND USERNAME='" . $student_RET[1]['USERNAME'] . "'");
