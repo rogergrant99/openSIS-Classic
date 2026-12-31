@@ -36,6 +36,26 @@ $sic_languages = SicLanguages();
 // header tinted with the block's color, its step number, the block's sub-sections as small titles.
 // The children's « Dossier » blocks share the same number. Colors and styles: sic_page_css().
 $sic_steps = array();
+/** Cards at the top of the form: each child and what is still missing. */
+function sic_kids_html($children, $students)
+{
+    $h = '<div class="sic-kids">';
+    foreach ($children as $sid => $ch) {
+        $h .= '<div class="sic-kid"><span class="fa-stack"><i class="fa fa-circle fa-stack-2x" style="color:#eceff1"></i><i class="fa fa-user fa-stack-1x"></i></span><div>';
+        $h .= '<div class="sic-kid-name">' . sic_h($ch['FIRST_NAME'] . ' ' . $ch['LAST_NAME']) . '</div>'
+            . ($ch['GRADE'] !== null && $ch['GRADE'] !== '' ? '<div class="sic-kid-grade">' . sic_h($ch['GRADE']) . '</div>' : '');
+        if (empty($ch['GAPS']))
+            $h .= '<span class="sic-tag ok"><i class="fa fa-check"></i> Complet</span>';
+        else {
+            $h .= '<span class="sic-tag todo"><i class="fa fa-pencil"></i> À compléter</span>';
+            $h .= '<div class="sic-kid-gaps">' . sic_h(ucfirst(implode(', ', array_unique(array_map('sic_gap_text', $ch['GAPS']))))) . '.<br><span class="text-muted">'
+                . (!empty($students[$sid]['CONTACT_ONLY']) ? 'Voir l\'étape « Tuteurs » plus bas.' : 'Voir les étapes plus bas.') . '</span></div>';
+        }
+        $h .= '</div></div>';
+    }
+    return $h . '</div>';
+}
+
 function sic_card_open($kind, $icon, $title, $sub = '')
 {
     global $sic_steps;
@@ -281,7 +301,8 @@ list($sic_students, $sic_people, $sic_children) = sic_load($sic_parent, $sic_sye
 $sic_saved = false;
 $sic_auto = ($_REQUEST['modfunc'] ?? '') == 'autosave';
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && $sic_auto && empty($sic_students)) {
-    echo '<!--SICJSON' . json_encode(array('ok' => true, 'errors' => array(), 'complete' => true), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) . 'SICJSON-->';
+    echo '<!--SICJSON' . json_encode(array('ok' => true, 'errors' => array(), 'complete' => true,
+        'kids' => sic_kids_html($sic_children, $sic_students)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . 'SICJSON-->';
     return;
 }
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && in_array($_REQUEST['modfunc'] ?? '', array('save', 'autosave'), true) && !empty($sic_students)) {
@@ -498,7 +519,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && in_array($_REQUEST['modfunc'] ?? '',
         // answer of the background save, read by sic_autosave() (Ajax.php prints its own script first)
         if (empty($sic_students))
             $_SESSION['SIC_COMPLETE_' . $sic_syear] = true;
-        echo '<!--SICJSON' . json_encode(array('ok' => true, 'errors' => array_values($sic_errors), 'complete' => empty($sic_students)), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) . 'SICJSON-->';
+        echo '<!--SICJSON' . json_encode(array('ok' => true, 'errors' => array_values($sic_errors), 'complete' => empty($sic_students),
+            'kids' => sic_kids_html($sic_children, $sic_students)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . 'SICJSON-->';
         return;
     }
     if (empty($sic_students) && empty($sic_errors)) {
@@ -583,22 +605,8 @@ echo '<div class="sic-intro">Bienvenue sur le Portail. Avant de continuer, il ma
     . (count($sic_students) > 1 ? 'de vos enfants' : sic_h(sic_de($sic_students[array_key_first($sic_students)]['FIRST_NAME']))) . '. '
     . '<b>Les champs marqués <span class="text-danger sic-req">*</span> sont obligatoires.</b> Ceux qui manquent encore sont surlignés en rouge.</div>';
 
-// Summary: every child of the parent and what is missing for each
-echo '<div class="sic-kids">';
-foreach ($sic_children as $sid => $ch) {
-    echo '<div class="sic-kid"><span class="fa-stack"><i class="fa fa-circle fa-stack-2x" style="color:#eceff1"></i><i class="fa fa-user fa-stack-1x"></i></span><div>';
-    echo '<div class="sic-kid-name">' . sic_h($ch['FIRST_NAME'] . ' ' . $ch['LAST_NAME']) . '</div>'
-        . ($ch['GRADE'] !== null && $ch['GRADE'] !== '' ? '<div class="sic-kid-grade">' . sic_h($ch['GRADE']) . '</div>' : '');
-    if (empty($ch['GAPS']))
-        echo '<span class="sic-tag ok"><i class="fa fa-check"></i> Complet</span>';
-    else {
-        echo '<span class="sic-tag todo"><i class="fa fa-pencil"></i> À compléter</span>';
-        echo '<div class="sic-kid-gaps">' . sic_h(ucfirst(implode(', ', array_unique(array_map('sic_gap_text', $ch['GAPS']))))) . '.<br><span class="text-muted">'
-            . (!empty($sic_students[$sid]['CONTACT_ONLY']) ? 'Voir l\'étape « Tuteurs » plus bas.' : 'Voir les étapes plus bas.') . '</span></div>';
-    }
-    echo '</div></div>';
-}
-echo '</div>';
+// Summary: every child of the parent and what is missing for each (also refreshed after every auto-save)
+echo sic_kids_html($sic_children, $sic_students);
 
 if (!empty($_REQUEST['sic_done']))
     echo '<div class="alert alert-warning" id="sic_done_msg"><b>Le dossier n\'est pas encore complet.</b> Les champs qui manquent sont surlignés en rouge ci-dessous. '
@@ -761,7 +769,7 @@ echo sic_card_close();
 if (!empty($sic_form_kids)) {
     // ---- Block 3: father and mother; names prefilled from the tutors whose relationship is Père / Mère
     echo sic_card_open('birth', 'fa-users', 'Renseignements sur le père et la mère', $sic_many ? '' : sic_h(sic_de($sic_form_kids[array_key_first($sic_form_kids)]['FIRST_NAME'])));
-    echo '<p class="text-muted">Ils peuvent être différents des tuteurs. Si un renseignement est inconnu, écrivez « Inconnu ».' . ($sic_many ? ' Ce que vous écrivez pour un enfant est repris pour les autres; vous pouvez le changer.' : '') . '</p>';
+    echo '<p class="text-muted">Ils peuvent être différents des tuteurs. Si un renseignement est inconnu, écrivez « Inconnu ».' . ($sic_many ? ' Ce que vous écrivez pour un enfant est repris pour les autres si leur case est vide; vous pouvez le changer.' : '') . '</p>';
     foreach ($sic_form_kids as $sid => $stu) {
         $sid = (int) $sid;
         if ($sic_many)
@@ -795,7 +803,7 @@ if (!empty($sic_form_kids)) {
     // ---- Block 4: emergency contact (the "Contact urgence" fields of the student's file)
     $urg_tel = 'type="tel" maxlength="30" placeholder="819-555-1234"';
     echo sic_card_open('emergency', 'fa-ambulance', 'Contact d\'urgence', $sic_many ? '' : 'pour ' . sic_h($sic_form_kids[array_key_first($sic_form_kids)]['FIRST_NAME']));
-    echo '<p class="text-muted">Une autre personne que les tuteurs, à joindre si nous ne pouvons pas vous rejoindre.' . ($sic_many ? ' Ce que vous écrivez pour un enfant est repris pour les autres; vous pouvez le changer.' : '') . '</p>';
+    echo '<p class="text-muted">Une autre personne que les tuteurs, à joindre si nous ne pouvons pas vous rejoindre.' . ($sic_many ? ' Ce que vous écrivez pour un enfant est repris pour les autres si leur case est vide; vous pouvez le changer.' : '') . '</p>';
     foreach ($sic_form_kids as $sid => $stu) {
         $sid = (int) $sid;
         $first = $stu['FIRST_NAME'];
@@ -858,18 +866,17 @@ function sic_pays_change(input) {
 }
 
 // Several children: what is typed about the father / mother or the emergency contact of one child is copied to the
-// other children's same field while that field is empty or still holds the same value
-$(document).on('focus', '[data-sicpm]', function () {
-    $(this).data('before', $(this).val());
-}).on('input change', '[data-sicpm]', function () {
-    var key = $(this).data('sicpm'), before = $(this).data('before'), val = $(this).val(), me = this;
+// other children's same field only while that field is empty, or was filled by this copy and not changed since.
+// A value already saved or typed for a child is never overwritten, so two children can have different parents.
+$(document).on('input change', '[data-sicpm]', function () {
+    var key = $(this).data('sicpm'), val = $(this).val(), me = this;
+    $(this).removeData('sic-copied-from');   // typed here: this child's own value from now on
     $('[data-sicpm="' + key + '"]').not(me).each(function () {
-        if ($(this).val() === '' || $(this).val() === before) {
-            $(this).val(val);
+        if ($(this).val() === '' || $(this).data('sic-copied-from') === me) {
+            $(this).val(val).data('sic-copied-from', me);
             if (key.slice(-5) === '_PAYS') sic_pays_change(this);
         }
     });
-    $(this).data('before', val);
 });
 
 function sic_addr_mode(radio) {
@@ -971,6 +978,7 @@ function sic_autosave(fields) {
                 return;
             }
             fields.removeData('sic-dirty');
+            if (r.kids) $('.sic-kids').first().replaceWith(r.kids);   // children cards: what is still missing
             if (r.errors.length) {
                 fields.last().closest('.row').after('<div class="sic-err"><i class="fa fa-exclamation-circle"></i> ' + $('<div>').text(r.errors.join(' ')).html() + '</div>');
                 sic_status('err', '<i class="fa fa-exclamation-triangle"></i> Une valeur n\'a pas été enregistrée : voir le message en rouge.');
@@ -990,7 +998,8 @@ $(document).off('.sicsave')
     .on('change.sicsave', '#sic_form input, #sic_form select, #sic_form textarea', function () {
         var f = sic_group(this), key = $(this).data('sicpm');
         // a value copied to the other children (father / mother, emergency contact) is saved for them too
-        if (key) $('[data-sicpm="' + key + '"]').not(this).each(function () { f = f.add(sic_group(this)); });
+        var me = this;
+        if (key) $('[data-sicpm="' + key + '"]').not(this).each(function () { if ($(this).data('sic-copied-from') === me) f = f.add(sic_group(this)); });
         sic_autosave(f);
     });
 // fields typed but not saved yet (e.g. the page is left while still in a field)

@@ -1847,7 +1847,7 @@ if ($_REQUEST['action'] != 'delete' && $_REQUEST['action'] != 'delete_goal') {
                         }
                     }
 
-                    if (count($new_tabs)) {
+                    if (!empty($new_tabs)) {   // no « Inscriptions » tab (e.g. parents): nothing to reorder
                         unset($tabs);
                         $tabs = $new_tabs;
                         ksort($tabs);
