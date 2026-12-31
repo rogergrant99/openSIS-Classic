@@ -113,7 +113,13 @@ function sic_page_css()
         . '.sicp .sic-status{font-size:12px;color:#777}.sicp .sic-status.ok{color:#2e7d32}.sicp .sic-status.err{color:#c62828;font-weight:bold}'
         . '.sicp .sic-err{clear:both;display:block;width:100%;color:#c62828;font-size:12px;margin:-8px 0 10px;padding-left:2px}'
         . '.sicp .sic-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f7fafc;border:1px solid #e1e8ee;border-radius:6px;padding:12px 16px;margin-top:6px}'
-        . '.sicp .sic-sticky{position:-webkit-sticky;position:sticky;top:0;z-index:50;margin:0 0 16px;box-shadow:0 2px 6px rgba(0,0,0,.08)}'
+        . '.sicp .sic-sticky{position:-webkit-sticky;position:sticky;top:0;z-index:50;margin:0 0 16px}'
+        . '.sicp .sic-top{background:#fff;padding:0 0 8px;box-shadow:0 6px 8px -6px rgba(0,0,0,.15)}'
+        . '.sicp .sic-top .sic-kids{margin:8px 0 0;gap:8px}'
+        . '.sicp .sic-top .sic-kid{flex:1 1 220px;padding:6px 12px;align-items:center}'
+        . '.sicp .sic-top .sic-kid .fa-stack,.sicp .sic-top .sic-kid-grade,.sicp .sic-top .sic-kid-gaps br,.sicp .sic-top .sic-kid-gaps .text-muted{display:none}'
+        . '.sicp .sic-top .sic-kid>div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}'
+        . '.sicp .sic-top .sic-tag{margin:0}.sicp .sic-top .sic-kid-gaps{flex-basis:100%}'
         . '.sicp .sic-actions .btn-primary{padding:8px 26px;font-size:15px}'
         . '.sicp .sic-actions .note{color:#777;font-size:12px;flex:1 1 250px}'
         . '</style>';
@@ -592,21 +598,24 @@ echo sic_page_css();
 // While the form is shown, the Portail's left menu and its buttons are hidden (2026-12-30, user request):
 // the parent can only fill in the file. This style is part of the form, so the menu comes back as
 // soon as the form is replaced (« Merci », then the Portail).
-echo '<style>.sidebar-main,.sidebar-main-toggle,.sidebar-mobile-main-toggle{display:none!important}</style>';
+// Only the form: no left menu, no top bar (school year, child, term), no blue band, no footer
+// (2026-12-31, user request); « Se déconnecter » is in the form's own bar
+echo '<style>.sidebar-main,.sidebar-main-toggle,.sidebar-mobile-main-toggle,.navbar.navbar-inverse,.page-header,.navbar.footer{display:none!important}</style>';
 echo '<div class="panel panel-default sicp"><div class="panel-heading"><h5 class="panel-title"><i class="fa fa-pencil-square-o"></i> Compléter le dossier</h5></div><div class="panel-body">';
 // The bar with what is left, « Terminer » and « Se déconnecter » stays at the top of the screen while
 // the parent scrolls (2026-12-30, user request)
-echo '<div class="sic-actions sic-sticky"><button type="button" id="sic_btn" class="btn btn-primary" onclick="sic_finish()"><i class="fa fa-check"></i> Terminer</button>'
+echo '<div class="sic-top sic-sticky"><div class="sic-actions"><button type="button" id="sic_btn" class="btn btn-primary" onclick="sic_finish()"><i class="fa fa-check"></i> Terminer</button>'
     . '<span id="sic_left" class="sic-left"></span>'
     . '<span id="sic_status" class="sic-status"></span>'
     . '<span class="note">Vos réponses sont enregistrées automatiquement dès que vous quittez un champ.</span>'
     . '<a href="index.php?modfunc=logout" class="btn btn-link" onclick="return sic_leave(this.href);">Se déconnecter</a></div>';
+// Each child and what is still missing, in the sticky block too (2026-12-31, user request); refreshed
+// after every auto-save
+echo sic_kids_html($sic_children, $sic_students) . '</div>';
 echo '<div class="sic-intro">Bienvenue sur le Portail. Avant de continuer, il manque quelques informations au dossier '
     . (count($sic_students) > 1 ? 'de vos enfants' : sic_h(sic_de($sic_students[array_key_first($sic_students)]['FIRST_NAME']))) . '. '
     . '<b>Les champs marqués <span class="text-danger sic-req">*</span> sont obligatoires.</b> Ceux qui manquent encore sont surlignés en rouge.</div>';
 
-// Summary: every child of the parent and what is missing for each (also refreshed after every auto-save)
-echo sic_kids_html($sic_children, $sic_students);
 
 if (!empty($_REQUEST['sic_done']))
     echo '<div class="alert alert-warning" id="sic_done_msg"><b>Le dossier n\'est pas encore complet.</b> Les champs qui manquent sont surlignés en rouge ci-dessous. '
@@ -648,7 +657,10 @@ function sic_address_choice($root, $id, $label_family, $on_file, $fam_on_file, $
     $name = "sic[$root][$id][" . ($root == 'S' ? 'HOME_MODE' : 'ADDR_MODE') . ']';
     $box = 'sic_addr_' . $root . $id;
     $h = '<div class="form-group">';
-    $h .= '<label class="sic-choice"><input type="radio" name="' . $name . '" value="family" data-box="' . $box . '" onchange="sic_addr_mode(this)"' . ($mode == 'family' ? ' checked' : '') . '><span>' . $label_family . '</span></label>';
+    // Nothing on file yet but « family » preselected and the family address known: this choice looks
+    // done on the page, yet nothing would be sent unless the parent changes it, so it is saved on load.
+    $save_now = $mode == 'family' && (empty($on_file) || SicBlank($on_file['STREET_ADDRESS_1'])) && SicAddressFilled($fam_on_file);
+    $h .= '<label class="sic-choice"><input type="radio" name="' . $name . '" value="family" data-box="' . $box . '" onchange="sic_addr_mode(this)"' . ($mode == 'family' ? ' checked' : '') . ($save_now ? ' data-sic-save-now="1"' : '') . '><span>' . $label_family . '</span></label>';
     $h .= '<label class="sic-choice"><input type="radio" name="' . $name . '" value="other" data-box="' . $box . '" onchange="sic_addr_mode(this)"' . ($mode == 'other' ? ' checked' : '') . '><span>Autre adresse</span></label>';
     $h .= '</div><div id="' . $box . '" style="' . ($mode == 'other' ? '' : 'display:none') . '">';
     $h .= sic_address_fields($id, '', $mode == 'other' || $stored == 'other' ? $on_file : array(), '', $root);
@@ -1002,6 +1014,11 @@ $(document).off('.sicsave')
         if (key) $('[data-sicpm="' + key + '"]').not(this).each(function () { if ($(this).data('sic-copied-from') === me) f = f.add(sic_group(this)); });
         sic_autosave(f);
     });
+// an address choice that is preselected but not on file yet (see sic_address_choice()): save it now
+$(function () {
+    var el = $('#sic_form [data-sic-save-now]:checked').first();
+    if (el.length) sic_autosave(sic_group(el[0]));
+});
 // fields typed but not saved yet (e.g. the page is left while still in a field)
 function sic_dirty() { return $('#sic_form').find('input,textarea').filter(function () { return $(this).data('sic-dirty'); }); }
 function sic_flush() {
