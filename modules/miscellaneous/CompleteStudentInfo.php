@@ -459,6 +459,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && in_array($_REQUEST['modfunc'] ?? '',
         // Santé et allergies: Oui/Non answers, their details and notes (details are kept as typed, also for Non)
         if (isset($posted_sic['S'][$sid]['H'])) {
             foreach (SicHealthQuestions() as $q) {
+                foreach (array_keys($q['FIELDS'] ?? array()) as $f) // the doctor's name and phone
+                    if (isset($posted_sic['S'][$sid]['H'][$f]))
+                        $set[] = "CUSTOM_" . (int) $f . "='" . SicEsc(mb_substr(trim(preg_replace('/\s+/u', ' ', sic_post(array('S', $sid, 'H', $f)))), 0, 255)) . "'";
                 if (!empty($q['YN'])) {
                     $yn = SicYesNo(sic_post(array('S', $sid, 'H', $q['YN'])));
                     if ($yn !== '')

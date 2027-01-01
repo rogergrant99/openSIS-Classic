@@ -449,6 +449,8 @@ function SicHealthQuestions()
         array('SUB' => true, 'Q' => 'Trouble envahissant du développement ?', 'YN' => 39, 'D' => 47, 'DL' => 'Si oui, précisez', 'G' => 'trouble envahissant du développement'),
         array('NOTE' => 10, 'DL' => 'Précisions sur les troubles (facultatif)'),
         array('SEC' => 'Suivi médical', 'ICON' => 'fa-stethoscope'),
+        // The doctor: two plain fields, optional (user request 2027-01-01)
+        array('FIELDS' => array(29 => array('Nom du médecin soins primaires', 'maxlength="255" placeholder="Prénom et nom"'), 27 => array('Téléphone du médecin', 'type="tel" maxlength="30" placeholder="819-555-1234"'))),
         array('N' => '6', 'Q' => 'L\'enfant a-t-il été évalué par un spécialiste ?', 'YN' => 40, 'D' => 11, 'DL' => 'Si oui, veuillez spécifier', 'G' => 'évaluation par un spécialiste'),
         array('N' => '7', 'Q' => 'L\'enfant prend-il un ou des médicament(s) prescrit(s) ?', 'YN' => 41, 'D' => 12, 'DL' => 'Si oui, veuillez spécifier (nom, dose)', 'G' => 'médicaments prescrits'),
         array('SEC' => 'Autre information', 'ICON' => 'fa-commenting-o'),
@@ -460,10 +462,13 @@ function SicHealthQuestions()
 function SicHealthFieldIds()
 {
     $ids = array();
-    foreach (SicHealthQuestions() as $q)
+    foreach (SicHealthQuestions() as $q) {
         foreach (array('YN', 'D', 'NOTE', 'TEXT') as $k)
             if (!empty($q[$k]))
                 $ids[] = (int) $q[$k];
+        foreach (array_keys($q['FIELDS'] ?? array()) as $id)
+            $ids[] = (int) $id;
+    }
     return $ids;
 }
 
@@ -540,6 +545,17 @@ function SicHealthHtml($name, $val, $ro, $required)
             $out .= '<div class="sich-sec"><div class="sich-sec-h"><i class="fa ' . $q['ICON'] . '"></i>' . $h($q['SEC']) . '</div>';
             if (!empty($q['INTRO']))
                 $out .= '<div class="sich-intro">' . $h($q['INTRO']) . '</div>';
+            continue;
+        }
+        if (!empty($q['FIELDS'])) {
+            $out .= '<div class="sich-q"><div class="row">';
+            foreach ($q['FIELDS'] as $id => $f) {
+                $v = (string) $val($id);
+                $field = $ro ? '<div class="sich-ro">' . ($v !== '' ? $h($v) : '<span class="text-muted">—</span>') . '</div>'
+                    : '<input class="form-control" name="' . $name($id) . '" value="' . $h($v) . '" ' . $f[1] . '>';
+                $out .= '<div class="col-sm-6"><div class="sich-d" style="margin-top:0"><label>' . $h($f[0]) . '</label>' . $field . '</div></div>';
+            }
+            $out .= '</div></div>';
             continue;
         }
         if (!empty($q['NOTE']) || !empty($q['TEXT'])) {
