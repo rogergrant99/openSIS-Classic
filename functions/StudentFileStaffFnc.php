@@ -4,7 +4,8 @@
 // the parents' « Compléter le dossier » page (modules/miscellaneous/CompleteStudentInfo.php):
 // 1. Dossier (openSIS identification fields, sex, code permanent, health insurance card, previous
 // school, home address, then the student's Portail access), 2. Tuteur 1 and Tuteur 2 (one block each),
-// 3. father and mother, 4. emergency contact. The « Parents » tab is no longer shown. « Adresses et contacts » was hidden too,
+// then the emergency contact (right after Tuteur 2, 2027-01-01), father and mother; then, for staff, « Cheminement scolaire » as the last block
+// (2027-01-01). The « Parents » tab is no longer shown. « Adresses et contacts » was hidden too,
 // and is shown again since 2026-12-28 (user request); the same data can also be edited here, including what only staff do (add, link or remove a contact, Portail
 // access, contact type).
 //
@@ -740,7 +741,9 @@ function SfsSave($student_id)
 function sfs_card_open($kind, $icon, $title, $sub, $key)
 {
     $c = array('child' => array('#1565c0', '#dde9f8'), 'parents' => array('#d35400', '#fbe5d3'), 'birth' => array('#6a1b9a', '#eedff4'), 'emergency' => array('#c62828', '#f7dcdc'), 'chem' => array('#00796b', '#d6eeeb'))[$kind];
-    $open = $kind == 'child';
+    // Every block starts folded, « Dossier » included (user request 2027-01-01); a block opened or
+    // closed by hand stays so for the rest of the browser session (sessionStorage, see SfsRender()).
+    $open = false;
     return '<div class="sfs-card" style="margin:0 0 20px;border:1px solid #c8c8c8;border-radius:3px;background:#fafafa;box-shadow:inset 0 1px 1px rgba(0,0,0,.05)">'
         . '<div class="sfs-head" data-sfs-fold="' . $key . '" role="button" tabindex="0" aria-expanded="' . ($open ? 'true' : 'false') . '" style="background:' . $c[1] . ';color:' . $c[0] . ';border-left:5px solid ' . $c[0] . ';border-bottom:1px solid #d5d5d5;padding:8px 15px 8px 11px;border-radius:3px 3px 0 0;font-size:14px;cursor:pointer">'
         . '<i class="fa ' . ($open ? 'fa-chevron-down' : 'fa-chevron-right') . ' sfs-chevron" style="display:inline-block;width:20px"></i>'
@@ -976,8 +979,29 @@ function SfsRender($student_id, $portal_html = '')
     echo sfs_address_fields('sfs[HOME]', $home, $ro, true, true);
     echo '</div>' . $portal_html . '</div></div>';
     echo sfs_card_close();
-    echo SfsChemHtml($sid, $stu); // own block (user request 2026-12-29)
     echo '<div class="sfs">';
+
+    // ---------------------------------------------------------------- 3. Emergency contact
+    // Same fields as the « Contact urgence » tab (2026-12-28); printed right after Tuteur 2, before any
+    // « Autre contact » (user request 2027-01-01)
+    ob_start();
+    $em = array();
+    foreach (SicEmergencyFields() as $k => $id)
+        $em[$k] = $stu['CUSTOM_' . $id] ?? '';
+    $tel = 'type="tel" maxlength="30" placeholder="819-555-1234"';
+    echo sfs_card_open('emergency', 'fa-ambulance', 'Contact d\'urgence', '(autre que les tuteurs)', 'emergency');
+    echo '<div class="row">';
+    echo sfs_field('Nom', sfs_input('sfs[URG_NOM]', $em['NOM'], $ro, 'maxlength="255" placeholder="Prénom et nom"'), true, 6);
+    echo sfs_field('Lien avec l\'étudiant', sfs_input('sfs[URG_LIEN]', $em['LIEN'], $ro, 'maxlength="255" list="sfs_liens" placeholder="ex. grand-mère"'), true, 6);
+    echo '</div><div class="row">';
+    echo sfs_field('Cellulaire', sfs_input('sfs[URG_CELL]', $em['CELL'], $ro, $tel), false, 4);
+    echo sfs_field('Téléphone fixe', sfs_input('sfs[URG_MAISON]', $em['MAISON'], $ro, $tel), false, 4);
+    echo sfs_field('Téléphone au travail', sfs_input('sfs[URG_TRAVAIL]', $em['TRAVAIL'], $ro, $tel), false, 4);
+    echo '</div>';
+    if (!$ro)
+        echo '<p class="help-block">Au moins un numéro de téléphone.</p>';
+    echo sfs_card_close();
+    $emergency_html = ob_get_clean();
 
     // ---------------------------------------------------------------- 2. Tutors
     // One block each (2026-12-28): Tuteur 1 = Primary, Tuteur 2 = Secondary; an empty one offers to add
@@ -987,6 +1011,8 @@ function SfsRender($student_id, $portal_html = '')
         $by_type[isset($by_type[$c['TYPE']]) ? $c['TYPE'] : 'Other'][$pid] = $c;
     $can_add = !$ro; // the form for a new contact exists once: in the first empty block
     foreach (array('Primary' => 'Tuteur 1', 'Secondary' => 'Tuteur 2', 'Other' => 'Autre contact') as $type => $title) {
+        if ($type == 'Other')
+            echo $emergency_html;
         foreach ($by_type[$type] as $pid => $c) {
             $others = sfs_other_children($pid, $sid);
             echo sfs_card_open('parents', 'fa-user', $title . ' : ' . sfs_h(sfs_clean($c['FIRST_NAME'] . ' ' . $c['LAST_NAME'])), '', strtolower($type));
@@ -1017,7 +1043,7 @@ function SfsRender($student_id, $portal_html = '')
         echo sfs_card_close();
     }
 
-    // ---------------------------------------------------------------- 3. Father and mother
+    // ---------------------------------------------------------------- 4. Father and mother
     echo sfs_card_open('birth', 'fa-users', 'Renseignements sur le père et la mère', '', 'birth');
     foreach (SicBirthParentFields() as $key => $who) {
         $pays = (string) $stu['CUSTOM_' . $who['PAYS']];
@@ -1038,25 +1064,6 @@ function SfsRender($student_id, $portal_html = '')
     }
     echo sfs_card_close();
 
-    // ---------------------------------------------------------------- 4. Emergency contact
-    // Same fields as the « Contact urgence » tab (2026-12-28)
-    $em = array();
-    foreach (SicEmergencyFields() as $k => $id)
-        $em[$k] = $stu['CUSTOM_' . $id] ?? '';
-    $tel = 'type="tel" maxlength="30" placeholder="819-555-1234"';
-    echo sfs_card_open('emergency', 'fa-ambulance', 'Contact d\'urgence', '(autre que les tuteurs)', 'emergency');
-    echo '<div class="row">';
-    echo sfs_field('Nom', sfs_input('sfs[URG_NOM]', $em['NOM'], $ro, 'maxlength="255" placeholder="Prénom et nom"'), true, 6);
-    echo sfs_field('Lien avec l\'étudiant', sfs_input('sfs[URG_LIEN]', $em['LIEN'], $ro, 'maxlength="255" list="sfs_liens" placeholder="ex. grand-mère"'), true, 6);
-    echo '</div><div class="row">';
-    echo sfs_field('Cellulaire', sfs_input('sfs[URG_CELL]', $em['CELL'], $ro, $tel), false, 4);
-    echo sfs_field('Téléphone fixe', sfs_input('sfs[URG_MAISON]', $em['MAISON'], $ro, $tel), false, 4);
-    echo sfs_field('Téléphone au travail', sfs_input('sfs[URG_TRAVAIL]', $em['TRAVAIL'], $ro, $tel), false, 4);
-    echo '</div>';
-    if (!$ro)
-        echo '<p class="help-block">Au moins un numéro de téléphone.</p>';
-    echo sfs_card_close();
-
     echo '<datalist id="sfs_liens">';
     foreach (SicEmergencyRelations() as $lien_opt)
         echo '<option value="' . sfs_h($lien_opt) . '">';
@@ -1066,6 +1073,8 @@ function SfsRender($student_id, $portal_html = '')
         echo '<option value="' . sfs_h($pays_opt) . '">';
     echo '</datalist>';
     echo '</div>';
+    // Cheminement scolaire / préscolaire: own block, the last one (user requests 2026-12-29, 2027-01-01)
+    echo SfsChemHtml($sid, $stu);
     ?>
 <script>
 window.sfs_toggle = function (id, on) { $('#' + id).toggle(!!on); };
