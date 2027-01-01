@@ -742,7 +742,8 @@ function sfs_card_open($kind, $icon, $title, $sub, $key)
 {
     $c = array('child' => array('#1565c0', '#dde9f8'), 'parents' => array('#d35400', '#fbe5d3'), 'birth' => array('#6a1b9a', '#eedff4'), 'emergency' => array('#c62828', '#f7dcdc'), 'chem' => array('#00796b', '#d6eeeb'))[$kind];
     // Every block starts folded, « Dossier » included (user request 2027-01-01); a block opened or
-    // closed by hand stays so for the rest of the browser session (sessionStorage, see SfsRender()).
+    // closed by hand stays so, for every student, for the rest of the browser session (sessionStorage,
+    // see SfsRender()).
     $open = false;
     return '<div class="sfs-card" style="margin:0 0 20px;border:1px solid #c8c8c8;border-radius:3px;background:#fafafa;box-shadow:inset 0 1px 1px rgba(0,0,0,.05)">'
         . '<div class="sfs-head" data-sfs-fold="' . $key . '" role="button" tabindex="0" aria-expanded="' . ($open ? 'true' : 'false') . '" style="background:' . $c[1] . ';color:' . $c[0] . ';border-left:5px solid ' . $c[0] . ';border-bottom:1px solid #d5d5d5;padding:8px 15px 8px 11px;border-radius:3px 3px 0 0;font-size:14px;cursor:pointer">'
@@ -1090,7 +1091,9 @@ window.sfs_pays = function (input, box) {
         $(head).attr('aria-expanded', closed ? 'false' : 'true').next('.sfs-body').toggle(!closed);
         $(head).find('.sfs-chevron').toggleClass('fa-chevron-down', !closed).toggleClass('fa-chevron-right', closed);
     }
-    function key(head) { return 'sfs_bloc_<?php echo $sid; ?>_' + $(head).data('sfs-fold'); }
+    // One state per block for every student (user request 2027-01-01): a block opened on one student
+    // stays open on the next and previous ones
+    function key(head) { return 'sfs_bloc_' + $(head).data('sfs-fold'); }
     $('[data-sfs-fold]').each(function () {
         try {
             var kept = sessionStorage.getItem(key(this)); // 1 = closed, 0 = open, null = as sent by the server
