@@ -462,8 +462,8 @@ function CadoStudentGrades($courses,$student_id,$grade_id,$mp) {
                 $data['COURSES'][$course_count]['ASIGN_COUNT']=$assignment-1;
             // End course
             }
-            $MAXDAYS_RET=DBGet(DBQuery('SELECT DAYS FROM school_quarters WHERE MARKING_PERIOD_ID =\'' . $marking_period_id . '\''));
-            $data['ABSCENCES_QUARTER']['QUART'][$quart_loop]['YEAR'][$year_loop]['MAXDAYS_QUARTER']=$MAXDAYS_RET[1]['DAYS'];
+            // Class days counted from the calendar (functions/SchoolDaysFnc.php, 2027-01-01)
+            $data['ABSCENCES_QUARTER']['QUART'][$quart_loop]['YEAR'][$year_loop]['MAXDAYS_QUARTER']=SchoolDaysForMP($marking_period_id, $student_id);
             if($teacher_id){
                 $config_RET = DBGet(DBQuery('SELECT VALUE FROM program_user_config WHERE USER_ID=' . $teacher_id . ' AND PROGRAM=\'Gradebook\' AND TITLE=\'FY-'.$marking_period_id.'\' ORDER BY last_updated DESC LIMIT 1'));
                 $data['RESULTS']['QUART'][$quart_loop]['YEAR'][$year_loop]['FINAL_WEIGHT']= substr($config_RET[1]['VALUE'], 0, strpos($config_RET[1]['VALUE'], "_"));
@@ -2483,10 +2483,10 @@ function CadoAssiduiteQuarters($student_id, $grade_id){
                 break;
             $count=0;
             $ATT_RET=DBGet(DBQuery('SELECT SCHOOL_DATE,MARKING_PERIOD_ID,STATE_VALUE,student_id from attendance_day WHERE STATE_VALUE=0 AND STUDENT_ID=\'' .  $student_id . '\'  AND MARKING_PERIOD_ID =\'' . $quart['MARKING_PERIOD_ID'] . '\'')); 
-            $MAXDAYS_RET=DBGet(DBQuery('SELECT DAYS FROM school_quarters WHERE MARKING_PERIOD_ID =\'' . $quart['MARKING_PERIOD_ID'] . '\'')); 
             foreach ($ATT_RET as $abs) $count+=1 - $abs['STATE_VALUE'];
             $data['STUDENT_ABSCENCES_QUARTER'][$i][$mpcount][$mpcount]=$count;
-            $data['STUDENT_ABSCENCES_QUARTER'][$i][$mpcount]['MAXDAYS_QUARTER']=$MAXDAYS_RET[1]['DAYS'];
+            // Class days counted from the calendar (functions/SchoolDaysFnc.php, 2027-01-01)
+            $data['STUDENT_ABSCENCES_QUARTER'][$i][$mpcount]['MAXDAYS_QUARTER']=SchoolDaysForMP($quart['MARKING_PERIOD_ID'], $student_id);
             $mpcount+=1;
         }
         $year=$cycle2year;

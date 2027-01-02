@@ -984,7 +984,12 @@ if (!$_REQUEST['modfunc']) {
         $header .= '</div><div class="col-md-6">';
         //        if ($f == 1){
         $header .= '<div class="form-group"><label class="col-md-4 control-label text-right">' . _exam . '</label><div class="col-md-8">' . CheckboxInput_exam($RET['DOES_EXAM'], 'tables[' . $_REQUEST['marking_period_id'] . '][DOES_EXAM]', '', $checked, $_REQUEST['marking_period_id'] == 'new', '<i class="icon-checkbox-checked"></i>', '<i class="icon-checkbox-unchecked"></i>', true, '' . ($RET['DOES_GRADES'] == "Y" ? '' : 'disabled') . '') . '</div></div>';
-        if($_REQUEST['mp_term']=='QTR')
+        // From 2025-2026 on, counted from the calendar (functions/SchoolDaysFnc.php, 2027-01-01): shown, not typed
+        if ($_REQUEST['mp_term'] == 'QTR' && UserSyear() >= SCHOOL_DAYS_FROM_CALENDAR_SINCE)
+            $header .= '<div class="form-group"><label class="col-md-4 control-label text-right">Nombre de jours de classe</label><div class="col-md-8"><p class="form-control-static">'
+                . ($_REQUEST['marking_period_id'] == 'new' ? '' : '<b>' . (int) SchoolDaysForMP($_REQUEST['marking_period_id']) . '</b> ')
+                . '<span class="text-muted">(calculé à partir du calendrier : jours de classe entre le début et la fin, sans les journées pédagogiques ni les congés)</span></p></div></div>';
+        elseif ($_REQUEST['mp_term'] == 'QTR')
             $header .= '<div class="form-group"><label class="col-md-4 control-label text-right">Nombre de jours de classe</label><div class="col-md-8"></div>' . TextInput($RET['DAYS'], 'tables[' . $_REQUEST['marking_period_id'] . '][DAYS]', '', 'class=form-control' , 'size', 'size-3') . '</div>';
         //        }
         $header .= '</div>'; //.col-md-6
