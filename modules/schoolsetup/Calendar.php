@@ -1427,204 +1427,102 @@ if (!$_REQUEST['modfunc'] || $_REQUEST['modfunc'] == 'annual_view'){
                 </div>
             </div>
             <div class="panel-body">
-                <div class="annual-header">
-                    <h3><?php echo isset($calendar_details[1]['TITLE']) ? $calendar_details[1]['TITLE'] : 'Calendrier'; ?></h3>
+                <?php
+                // Annual view drawn like the school's printed calendar (user request 2027-01-01): logo and
+                // framed title, three months per row, coloured bands for pedagogical days, holidays and parent
+                // meetings, outlined first/last days, « É » / « ENS » under each month, legend in the last box.
+                $ccal_logo = DBGet(DBQuery('SELECT CONTENT,TYPE FROM user_file_upload WHERE SCHOOL_ID=' . UserSchool() . ' AND FILE_INFO=\'schlogo\' LIMIT 1'));
+                $ccal_logo = empty($ccal_logo) ? '' : 'data:' . ($ccal_logo[1]['TYPE'] ?: 'image/png') . ';base64,' . base64_encode($ccal_logo[1]['CONTENT']);
+                $ccal_months = array(1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre');
+                $ccal_h = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
+                // Key dates listed in the legend, in date order
+                $ccal_key = array('Rentrée primaire' => 'Rentrée - Primaire', 'Rentrée secondaire' => 'Rentrée - Secondaire', 'Dernière journée d\'école' => 'Dernière journée d\'école');
+                $ccal_notes = array();
+                foreach ($events_by_date as $d => $evs)
+                    foreach ($evs as $ev)
+                        if (isset($ccal_key[trim($ev['TITLE'])]))
+                            $ccal_notes[$d] = (int) substr($d, 8, 2) . ' ' . $ccal_months[(int) substr($d, 5, 2)] . ' : ' . $ccal_key[trim($ev['TITLE'])];
+                ksort($ccal_notes);
+                $ccal_total = getTotalYearDays($months_data);
+                ?>
+                <style>
+                    .ccal{max-width:760px;margin:0 auto;color:#222}
+                    .ccal,.ccal div,.ccal span{font-family:Georgia,'Times New Roman',serif!important}
+                    .ccal .ccal-title,.ccal .ccal-motto{font-family:'Apple Chancery','Snell Roundhand','URW Chancery L','Palatino Linotype',cursive!important}
+                    .ccal-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px}
+                    .ccal-logo{width:95px;flex:0 0 95px;text-align:center}.ccal-logo img{max-width:95px;max-height:78px}
+                    .ccal-title{flex:1 1 auto;border:1.5px solid #333;padding:10px 14px;text-align:center;font-family:'Apple Chancery','Snell Roundhand','URW Chancery L','Palatino Linotype',cursive;font-style:italic;font-size:24px;line-height:1.2}
+                    .ccal-motto{width:160px;flex:0 0 160px;font-family:'Apple Chancery','Snell Roundhand','URW Chancery L','Palatino Linotype',cursive;font-style:italic;font-size:17px;line-height:1.35}
+                    .ccal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 20px}
+                    .ccal-cell{display:flex;flex-direction:column}.ccal-cell .ccal-box{flex:1 1 auto}
+                    .ccal-box{border:1.5px solid #333;padding:10px 10px 6px;background:#fff}
+                    .ccal-name{font-size:15px;letter-spacing:2.5px;text-transform:uppercase;margin:0 0 6px 3px}
+                    .ccal-days{display:grid;grid-template-columns:repeat(5,1fr);row-gap:1px;text-align:center;font-size:12.5px}
+                    .ccal-days .dh{font-weight:normal;padding:2px 0 5px}
+                    .ccal-days .d{padding:2px 0;position:relative;cursor:default}
+                    .ccal-days .ped{background:#cfe9c8}.ccal-days .hol{background:#c4e2f6}.ccal-days .meet{background:#f7c4c4}
+                    .ccal-days .key{outline:1.5px solid #333;outline-offset:-2px}
+                    .ccal-days .off{color:#555}
+                    .ccal-foot{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;margin:4px 2px 0}
+                    .ccal-legend{padding:4px 2px;font-size:12.5px;line-height:1.55}
+                    .ccal-legend .sw{display:inline-block;width:48px;height:16px;border:1.5px solid #333;vertical-align:middle;margin:0 14px 5px 0}
+                    .ccal-legend .notes{margin-top:14px}
+                    .ccal-legend .total{margin-top:16px;font-style:italic}
+                    @media screen and (max-width:900px){.ccal-grid{grid-template-columns:repeat(2,1fr)}.ccal-motto{display:none}}
+                    @media print{.ccal{max-width:100%}.ccal-head{margin:0 0 7px;gap:10px}.ccal-logo{width:65px;flex-basis:65px}.ccal-logo img{max-width:65px;max-height:54px}.ccal-title{font-size:18px;padding:5px 8px}.ccal-motto{display:block;width:115px;flex-basis:115px;font-size:12px}.ccal-grid{gap:5px 11px}.ccal-box{padding:4px 6px 2px}.ccal-name{font-size:11px;letter-spacing:2px;margin-bottom:2px}.ccal-days{font-size:9.5px;row-gap:0}.ccal-days .dh{padding:0 0 2px}.ccal-days .d{padding:1px 0}.ccal-foot{font-size:8px;margin-top:1px}.ccal-legend{font-size:9.5px;line-height:1.45}.ccal-legend .sw{width:32px;height:11px;margin:0 10px 4px 0}.ccal-legend .notes{margin-top:8px}.ccal-legend .total{margin-top:8px}.ccal-box{break-inside:avoid}.ccal-days .ped,.ccal-days .hol,.ccal-days .meet,.ccal-legend .sw{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+                </style>
+                <div class="ccal">
+                    <div class="ccal-head">
+                        <div class="ccal-logo"><?php if ($ccal_logo !== '') echo '<img src="' . $ccal_logo . '" alt="Logo">'; ?></div>
+                        <div class="ccal-title">Calendrier scolaire <?php echo (int) $start_year . '-' . (int) $end_year; ?></div>
+                        <div class="ccal-motto">Un jour à la fois<br>One day at a time</div>
+                    </div>
+                    <div class="ccal-grid">
+                    <?php foreach ($months_data as $md):
+                        $y = (int) $md['year'];
+                        $m = (int) $md['month'];
+                        echo '<div class="ccal-cell"><div class="ccal-box"><div class="ccal-name">' . $ccal_h($md['name']) . '</div><div class="ccal-days">';
+                        foreach (array('L', 'M', 'M', 'J', 'V') as $dn)
+                            echo '<div class="dh">' . $dn . '</div>';
+                        // Blank cells before the first weekday (a month starting on a weekend starts on Monday)
+                        $dow = (int) date('N', mktime(0, 0, 0, $m, 1, $y));
+                        for ($i = 0; $i < ($dow <= 5 ? $dow - 1 : 0); $i++)
+                            echo '<div></div>';
+                        $last = (int) date('t', mktime(0, 0, 0, $m, 1, $y));
+                        for ($d = 1; $d <= $last; $d++) {
+                            $dk = sprintf('%04d-%02d-%02d', $y, $m, $d);
+                            if ((int) date('N', strtotime($dk)) > 5)
+                                continue;
+                            $titles = array();
+                            foreach ($events_by_date[$dk] ?? array() as $ev)
+                                if (trim((string) $ev['TITLE']) !== '')
+                                    $titles[] = trim($ev['TITLE']);
+                            $cls = 'd';
+                            if (in_array('Congé férié', $titles))
+                                $cls .= ' hol';
+                            elseif (in_array('Journée pédagogique', $titles))
+                                $cls .= ' ped';
+                            elseif (in_array('Rencontre des parents', $titles))
+                                $cls .= ' meet';
+                            if (array_intersect($titles, array_keys($ccal_key)))
+                                $cls .= ' key';
+                            $tip = $titles;
+                            if (empty($tip))
+                                $tip[] = isset($school_days[$dk]) ? 'Jour de classe' : 'Pas de classe';
+                            echo '<div class="' . $cls . '" title="' . $ccal_h($d . ' ' . $ccal_months[$m] . ' : ' . implode(', ', $tip)) . '">' . $d . '</div>';
+                        }
+                        echo '</div></div>';
+                        echo '<div class="ccal-foot"><span>É : ' . (int) $md['students'] . '</span><span>ENS : ' . (int) $md['teachers'] . '</span></div></div>';
+                    endforeach; ?>
+                        <div class="ccal-legend">
+                            <div><span class="sw" style="background:#cfe9c8"></span>Journée pédagogique</div>
+                            <div><span class="sw" style="background:#c4e2f6"></span>Congé férié</div>
+                            <div><span class="sw" style="background:#f7c4c4"></span>Rencontre de parents</div>
+                            <div class="notes"><?php foreach ($ccal_notes as $n) echo $ccal_h($n) . '<br>'; ?></div>
+                            <div class="total">*<?php echo (int) $ccal_total['students']; ?> jours de classe pour tous les élèves</div>
+                        </div>
+                    </div>
                 </div>
-                
-                <div class="calendar-grid">
-                    <?php foreach ($months_data as $month_data): ?>
-                        <?php
-                        $days_in_month = date('t', mktime(0, 0, 0, $month_data['month'], 1, $month_data['year']));
-                        $first_day = date('w', mktime(0, 0, 0, $month_data['month'], 1, $month_data['year']));
-                        ?>
-                        
-                        <div class="month-card">
-                            <div class="month-header">
-                                <?php echo $month_data['name']; ?>
-                            </div>
-                            
-        <div class="month-grid">
-        <?php
-            $day_names = array('L', 'M', 'M', 'J', 'V');
-            foreach ($day_names as $day_name) {
-                echo '<div class="day-header">' . $day_name . '</div>';
-            }
-            
-            // Calcul du premier jour ouvrable (Lundi = 1)
-            $first_day_of_month = date('N', mktime(0, 0, 0, $month_data['month'], 1, $month_data['year']));
-            
-            // Si c'est samedi (6) ou dimanche (7), on commence à 0, sinon on décale
-            if ($first_day_of_month == 6 || $first_day_of_month == 7) {
-                $offset = 0;
-            } else {
-                $offset = $first_day_of_month - 1;
-            }
-            
-            // Afficher les cellules vides au début
-            for ($i = 0; $i < $offset; $i++) {
-                echo '<div class="day-cell" style=""></div>';
-            }
-            
-            // Compteur de cellules pour savoir combien on en a affiché
-            $cell_count = $offset;
-            
-            // Afficher les jours du mois (seulement les jours ouvrables)
-            for ($day = 1; $day <= $days_in_month; $day++) {
-                $date_key = sprintf('%04d-%02d-%02d', $month_data['year'], $month_data['month'], $day);
-                $day_of_week = date('w', strtotime($date_key));
-                
-                // Sauter les weekends
-                if ($day_of_week == 0 || $day_of_week == 6) {
-                    continue;
-                }
-                
-                $is_school_day = isset($school_days[$date_key]);
-                $has_events = isset($events_by_date[$date_key]);
-                
-                // Détection des types d'événements
-                $is_pedagogical_day = false;
-                $is_statutory_holiday = false;
-                $is_parent_meeting = false;
-                $is_secondary_start = false;
-                $is_primary_start = false;
-                $is_teacher_start = false;
-                $last_school_day = false;
-
-                if ($has_events) {
-                    foreach ($events_by_date[$date_key] as $event) {
-                        if (isset($event['TITLE'])) {
-                            $event_title = trim($event['TITLE']);
-                            if ($event_title === 'Journée pédagogique') {
-                                $is_pedagogical_day = true;
-                            }
-                            if ($event_title === 'Congé férié') {
-                                $is_statutory_holiday = true;
-                            }
-                            if ($event_title === 'Rencontre des parents') {
-                                $is_parent_meeting = true;
-                            }
-                            if ($event_title === 'Rentrée secondaire') {
-                                $is_secondary_start = true;
-                            }
-                            if ($event_title === 'Rentrée primaire') {
-                                $is_primary_start = true;
-                            }
-                            if ($event_title === 'Rentrée des enseignants') {
-                                $is_teacher_start = true;
-                            }
-                            if ($event_title === 'Dernière journée d\'école') {
-                                $last_school_day = true;
-                            }
-                        }
-                    }
-                }
-
-                // Vérifier si c'est aujourd'hui
-                $today = date('Y-m-d');
-                $is_today = ($date_key === $today);
-                
-                // Détermination de la classe CSS
-                $class = 'day-cell';
-                if ($is_today) {
-                    $class .= ' today';
-                }
-                if ($is_statutory_holiday) {
-                    $class .= ' statutory-holiday';
-                } elseif ($is_parent_meeting) {
-                    $class .= ' parent-meeting';
-                } elseif ($is_pedagogical_day) {
-                    $class .= ' half-day';
-                } elseif ($is_secondary_start) {
-                    $class .= ' sec-start-day';
-                } elseif ($is_primary_start) {
-                    $class .= ' pri-start-day';
-                } elseif ($is_teacher_start) {
-                    $class .= ' teacher-start-day';
-                } elseif ($last_school_day) {
-                    $class .= ' last-school-day';
-                } elseif ($is_school_day) {
-                    if ($school_days[$date_key]['minutes'] == 999) {
-                        $class .= ' school-day';
-                    } else {
-                        $class .= ' half-day';
-                    }
-                } else {
-                    $class .= ' ';
-                }                  
-                
-                echo '<div class="' . $class . '" title="' . $date_key . '">';
-                echo $day;
-                
-                if ($has_events) {
-                    echo '<div class="event-indicator"></div>';
-                    $event_titles = array();
-                    foreach ($events_by_date[$date_key] as $event) {
-                        if (isset($event['TITLE']) && $event['TITLE']) {
-                            $event_titles[] = htmlspecialchars($event['TITLE']);
-                        }
-                    }
-                    if (count($event_titles) > 0) {
-                        echo '<div class="event-tooltip">' . implode('<br>', $event_titles) . '</div>';
-                    }
-                }
-                
-                echo '</div>';
-                $cell_count++;
-            }
-            
-            // NOUVELLE PARTIE : Remplir avec des cellules vides pour atteindre 5 semaines (25 cellules)
-            $total_cells_needed = 25; // 5 semaines × 5 jours
-            $empty_cells_needed = $total_cells_needed - $cell_count;
-            
-            for ($i = 0; $i < $empty_cells_needed; $i++) {
-                echo '<div class="day-cell" style=""></div>';
-            }
-        ?>
-        </div>          
-            <div class="month-footer">
-                <span><strong>É:</strong> <?php echo $month_data['students']; ?></span>
-                <span><strong>Ens:</strong> <?php echo $month_data['teachers']; ?></span>
-            </div>
-        </div>
-        <?php endforeach; ?>
-                <!-- Legend as 13th grid item -->
-                <div class="legend-container">
-                    <h2>Légende</h2>
-                    <div class="legend-grid">
-                        <div class="legend-item">
-                            <div class="legend-color" style="background: #dec0d3;"></div>
-                            <span>Rentrée des enseignants</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color" style="background: #9bd790;"></div>
-                            <span>Rentrée primaire</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color" style="background: #956abe;"></div>
-                            <span>Rentrée secondaire</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color" style="background: #efd843;"></div>
-                            <span>Journée pédagogique</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color" style="background: #8bb6d0;"></div>
-                            <span>Congé férié</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color" style="background: #8c7155;"></div>
-                            <span>Dernière journée d'école</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color" style="background: #c05fe0;"></div>
-                            <span>Rencontre des parents</span>
-                        </div>
-                        <div class="legend-item">
-                            <span>* <?php $res=getTotalYearDays($months_data); echo $res['students']; ?> Journées de classe pour les élèves</span>
-                        </div>
-                    </div>
-                    </div>
-                </div> <!-- End of calendar-grid -->
             </div> <!-- .panel-body -->
         </div> <!-- .panel -->       
 
@@ -2038,8 +1936,8 @@ if (!$_REQUEST['modfunc'] || $_REQUEST['modfunc'] == 'annual_view'){
 
                         /* Configuration de la page */
                         @page {
-                            size: A4 landscape;
-                            margin: 8mm 5mm;
+                            size: letter portrait;
+                            margin: 9mm 10mm;
                         }
                     </style>
                 </head>
